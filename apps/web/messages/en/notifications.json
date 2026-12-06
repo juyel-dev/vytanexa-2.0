@@ -1,0 +1,22 @@
+{
+  "markAllRead": "Mark all read",
+  "emptyState": "No notifications",
+  "noMoreNotifications": "No more notifications",
+  "loadMore": "Load older notifications",
+  "loadingMore": "Loading…",
+  "loadMoreFailed": "Couldn't load more. Check your connection and try again.",
+  "readSaveFailed": "Couldn't save the read status. Check your connection and try again.",
+  "retry": "Try again",
+  "filterLabel": "Filter notifications",
+  "filterAll": "All",
+  "filterUnread": "Unread ({count})",
+  "groupToday": "Today",
+  "groupYesterday": "Yesterday",
+  "groupEarlier": "Earlier",
+  "markRead": "Mark as read",
+  "markUnread": "Mark as unread",
+  "emptyHint": "Health alerts and replies to your questions will appear here.",
+  "allCaughtUp": "You're all caught up",
+  "allCaughtUpHint": "No unread notifications right now.",
+  "unreadAria": "{count} unread notifications"
+}

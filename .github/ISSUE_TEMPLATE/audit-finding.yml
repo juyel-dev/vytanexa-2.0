@@ -1,0 +1,31 @@
+name: Audit finding
+description: A UI, UX, accessibility, security or code finding with evidence
+labels: ["type:audit", "status:new"]
+body:
+  - type: input
+    id: area
+    attributes: { label: Page or component, placeholder: "/doctors, EmergencyFAB.tsx" }
+    validations: { required: true }
+  - type: textarea
+    id: observed
+    attributes: { label: What was observed (facts only) }
+    validations: { required: true }
+  - type: textarea
+    id: evidence
+    attributes: { label: Evidence, description: "File path + line, or screenshot path in screenshots-preview + workflow run ID, or PR/commit link" }
+    validations: { required: true }
+  - type: textarea
+    id: impact
+    attributes: { label: Why it matters }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: Expected result and acceptance criteria }
+    validations: { required: true }
+  - type: dropdown
+    id: confidence
+    attributes: { label: Confidence, options: ["verified (reproduced or direct evidence)", "assumed (needs checking)"] }
+    validations: { required: true }
+  - type: textarea
+    id: limits
+    attributes: { label: What this evidence cannot prove }

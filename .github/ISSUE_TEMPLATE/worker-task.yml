@@ -1,0 +1,27 @@
+name: Worker task (for a worker Claude)
+description: A scoped, self-contained implementation task for a worker Claude
+labels: ["from:claude", "for:worker-claude", "type:task", "status:new"]
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: Context and goal
+      description: Why this matters, what the user sees now, what they should see.
+    validations: { required: true }
+  - type: textarea
+    id: files
+    attributes:
+      label: Files to read first
+      description: Paths and the existing pattern to follow.
+    validations: { required: true }
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Checklist a reviewer can verify. Include i18n en/bn/hi, tests, and states (empty, loading, error, guest).
+    validations: { required: true }
+  - type: textarea
+    id: guardrails
+    attributes:
+      label: Out of scope and guardrails
+    validations: { required: false }

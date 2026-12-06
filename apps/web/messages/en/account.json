@@ -1,0 +1,66 @@
+{
+  "pageTitle": "My account",
+  "editProfileTitle": "Edit profile",
+  "defaultUserName": "User",
+  "editProfile": "Edit",
+  "rows": {
+    "favorites": "Favorites",
+    "appointmentHistory": "Appointment request history",
+    "myQa": "My questions & answers",
+    "myReviews": "My reviews"
+  },
+  "deleteAccount": "Delete account",
+  "deleteAccountFailed": "Could not delete the account",
+  "deleteConfirmTitle": "Delete account?",
+  "deleteConfirmWord": "DELETE",
+  "deleteConfirmBody": "This cannot be undone. Type <b>{word}</b> below to confirm.",
+  "deleteConfirmButton": "Delete",
+  "profile": {
+    "phoneLabel": "Mobile number",
+    "phoneReadonlyNotice": "Changing your number needs OTP verification (coming soon)",
+    "emailLabel": "Email (optional)",
+    "locationLabel": "Default location",
+    "updateFailed": "Could not update",
+    "saved": "✅ Saved",
+    "saving": "Saving...",
+    "publicNameLabel": "Shown publicly as",
+    "publicNameHint": "Reviews, questions and answers show only your first name and last initial."
+  },
+  "favorites": {
+    "emptyTitle": "You haven't added any favorites yet",
+    "findDoctors": "Find doctors →",
+    "noDoctors": "No doctors in your favorites",
+    "noHospitals": "No hospitals in your favorites"
+  },
+  "status": {
+    "lead": {
+      "new": "Pending",
+      "contacted": "Contacted",
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "spam": "Cancelled"
+    },
+    "moderation": {
+      "pending": "🟡 Awaiting approval",
+      "approved": "✅ Published",
+      "rejected": "❌ Rejected"
+    }
+  },
+  "history": {
+    "noHistoryYet": "No appointment requests yet",
+    "requestedAgo": "Requested {time}"
+  },
+  "myReviews": {
+    "noReviewsYet": "You haven't written any reviews yet",
+    "entityNotFound": "Could not find details"
+  },
+  "myQa": {
+    "noQuestionsYet": "You haven't asked any questions yet",
+    "tabQuestions": "My Questions",
+    "tabAnswers": "My Answers",
+    "noAnswersYet": "You haven't answered any questions yet",
+    "answerTo": "Answer to",
+    "questionUnavailable": "This question is no longer available",
+    "browseQuestions": "Browse questions"
+  }
+}

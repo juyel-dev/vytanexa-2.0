@@ -1,0 +1,80 @@
+{
+  "type": {
+    "hospital": "হাসপাতাল",
+    "clinic": "ক্লিনিক",
+    "diagnostic": "ডায়াগনস্টিক",
+    "nursing_home": "নার্সিং হোম"
+  },
+  "facility": {
+    "icu": "🩺 ICU",
+    "ambulance": "🚑 অ্যাম্বুলেন্স",
+    "emergency_24h": "🚨 ২৪/৭ জরুরি",
+    "blood_bank": "🩸 ব্লাড ব্যাংক",
+    "pharmacy": "💊 ফার্মেসি",
+    "parking": "🅿️ পার্কিং",
+    "lab": "🧪 ল্যাব",
+    "wheelchair": "♿ হুইলচেয়ার সুবিধা",
+    "report_online": "📄 অনলাইনে রিপোর্ট"
+  },
+  "emergencyDeptBadge": "🚨 জরুরি বিভাগ",
+  "matchedTest": "✅ এই টেস্ট পাওয়া যায়: {label}",
+  "services": {
+    "category": {
+      "blood": "🩸 রক্ত পরীক্ষা",
+      "imaging": "📷 ইমেজিং",
+      "cardiac": "🫀 হৃদরোগ পরীক্ষা",
+      "general": "🩺 সাধারণ সেবা"
+    },
+    "generalKey": {
+      "icu": "🩺 ICU",
+      "ambulance": "🚑 অ্যাম্বুলেন্স সেবা",
+      "emergency_24h": "🚨 ২৪/৭ জরুরি বিভাগ",
+      "blood_bank": "🩸 ব্লাড ব্যাংক",
+      "pharmacy": "💊 ফার্মেসি",
+      "parking": "🅿️ পার্কিং"
+    },
+    "empty": "এখনো কোনো সেবার তথ্য যোগ হয়নি।",
+    "callForInfo": "অন্যান্য তথ্যের জন্য কল করুন",
+    "generalSectionHeading": "🏥 সাধারণ সেবা"
+  },
+  "doctorsTab": {
+    "empty": "এখনো কোনো ডাক্তারের তথ্য যোগ হয়নি।"
+  },
+  "info": {
+    "about": "📝 সম্পর্কে",
+    "showLess": "কম দেখুন ▲",
+    "showMore": "আরো পড়ুন ▾",
+    "facilities": "🏥 সুযোগ-সুবিধা",
+    "openingHours": "🕐 খোলার সময়",
+    "open24h": "২৪ ঘণ্টা খোলা",
+    "noScheduleYet": "সময়সূচি এখনো যোগ করা হয়নি",
+    "address": "📍 ঠিকানা",
+    "seeDirections": "দিকনির্দেশনা দেখুন"
+  },
+  "typeFull": {
+    "hospital": "সরকারি হাসপাতাল",
+    "clinic": "ক্লিনিক",
+    "diagnostic": "ডায়াগনস্টিক সেন্টার",
+    "nursing_home": "নার্সিং হোম"
+  },
+  "tabs": {
+    "info": "তথ্য",
+    "doctors": "ডাক্তার",
+    "services": "সেবা",
+    "reviews": "রিভিউ"
+  },
+  "emergencyBadgeShort": "🚨 জরুরি",
+  "verifiedBadge": "✅ ভেরিফাইড",
+  "reviewCountLabel": "({count} রিভিউ)",
+  "emergency247Label": "🚨 জরুরি সেবা ২৪×৭",
+  "callCta": "কল করুন",
+  "directionsCta": "দিকনির্দেশনা",
+  "imageAltSuffix": "ছবি {n}",
+  "filterAll": "সব",
+  "resultsCountLabel": "{count} টি পাওয়া গেছে",
+  "noHospitalsFound": "এই মুহূর্তে কোনো হাসপাতাল পাওয়া যায়নি",
+  "noMoreHospitals": "আর কোনো হাসপাতাল নেই",
+  "pageTitle": "হাসপাতাল",
+  "notFoundTitle": "হাসপাতাল পাওয়া যায়নি | Vytanexa",
+  "metaDescriptionTemplate": "{name} — Vytanexa-এ বিস্তারিত দেখুন, যোগাযোগ করুন ও দিকনির্দেশনা পান।"
+}

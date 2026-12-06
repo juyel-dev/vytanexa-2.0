@@ -1,0 +1,80 @@
+{
+  "type": {
+    "hospital": "अस्पताल",
+    "clinic": "क्लिनिक",
+    "diagnostic": "डायग्नोस्टिक",
+    "nursing_home": "नर्सिंग होम"
+  },
+  "facility": {
+    "icu": "🩺 ICU",
+    "ambulance": "🚑 एम्बुलेंस",
+    "emergency_24h": "🚨 24/7 आपातकाल",
+    "blood_bank": "🩸 ब्लड बैंक",
+    "pharmacy": "💊 फार्मेसी",
+    "parking": "🅿️ पार्किंग",
+    "lab": "🧪 लैब",
+    "wheelchair": "♿ व्हीलचेयर सुविधा",
+    "report_online": "📄 ऑनलाइन रिपोर्ट"
+  },
+  "emergencyDeptBadge": "🚨 आपातकालीन विभाग",
+  "matchedTest": "✅ यह टेस्ट उपलब्ध है: {label}",
+  "services": {
+    "category": {
+      "blood": "🩸 रक्त परीक्षण",
+      "imaging": "📷 इमेजिंग",
+      "cardiac": "🫀 हृदय परीक्षण",
+      "general": "🩺 सामान्य सेवाएं"
+    },
+    "generalKey": {
+      "icu": "🩺 ICU",
+      "ambulance": "🚑 एम्बुलेंस सेवा",
+      "emergency_24h": "🚨 24/7 आपातकालीन विभाग",
+      "blood_bank": "🩸 ब्लड बैंक",
+      "pharmacy": "💊 फार्मेसी",
+      "parking": "🅿️ पार्किंग"
+    },
+    "empty": "अभी तक कोई सेवा जानकारी नहीं जोड़ी गई है।",
+    "callForInfo": "अधिक जानकारी के लिए कॉल करें",
+    "generalSectionHeading": "🏥 सामान्य सेवाएं"
+  },
+  "doctorsTab": {
+    "empty": "अभी तक कोई डॉक्टर की जानकारी नहीं जोड़ी गई है।"
+  },
+  "info": {
+    "about": "📝 परिचय",
+    "showLess": "कम देखें ▲",
+    "showMore": "और पढ़ें ▾",
+    "facilities": "🏥 सुविधाएं",
+    "openingHours": "🕐 खुलने का समय",
+    "open24h": "24 घंटे खुला",
+    "noScheduleYet": "अभी तक समय-सारिणी नहीं जोड़ी गई",
+    "address": "📍 पता",
+    "seeDirections": "दिशा-निर्देश देखें"
+  },
+  "typeFull": {
+    "hospital": "सरकारी अस्पताल",
+    "clinic": "क्लिनिक",
+    "diagnostic": "डायग्नोस्टिक सेंटर",
+    "nursing_home": "नर्सिंग होम"
+  },
+  "tabs": {
+    "info": "जानकारी",
+    "doctors": "डॉक्टर",
+    "services": "सेवाएं",
+    "reviews": "रिव्यू"
+  },
+  "emergencyBadgeShort": "🚨 आपातकालीन",
+  "verifiedBadge": "✅ सत्यापित",
+  "reviewCountLabel": "({count} रिव्यू)",
+  "emergency247Label": "🚨 24×7 आपातकालीन सेवा",
+  "callCta": "कॉल करें",
+  "directionsCta": "दिशा-निर्देश",
+  "imageAltSuffix": "फ़ोटो {n}",
+  "filterAll": "सभी",
+  "resultsCountLabel": "{count} मिले",
+  "noHospitalsFound": "अभी कोई अस्पताल नहीं मिला",
+  "noMoreHospitals": "और कोई अस्पताल नहीं",
+  "pageTitle": "अस्पताल",
+  "notFoundTitle": "अस्पताल नहीं मिला | Vytanexa",
+  "metaDescriptionTemplate": "{name} — Vytanexa पर विवरण देखें, संपर्क करें और दिशा-निर्देश पाएं।"
+}

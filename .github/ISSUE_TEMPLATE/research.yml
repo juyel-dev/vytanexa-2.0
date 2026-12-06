@@ -1,0 +1,14 @@
+name: Research request or report
+description: A question that needs sourced research, or its findings
+labels: ["type:research", "status:new"]
+body:
+  - type: textarea
+    id: question
+    attributes: { label: Question / decision to inform }
+    validations: { required: true }
+  - type: textarea
+    id: findings
+    attributes: { label: Findings and recommendation, description: "Options, trade-offs, sources with dates" }
+  - type: textarea
+    id: constraints
+    attributes: { label: Constraints, placeholder: "Free tier, Next.js 14, Supabase, India" }

@@ -1,0 +1,92 @@
+name: app-ci
+
+on:
+  pull_request:
+    paths:
+      - "apps/web/**"
+      - "apps/admin/**"
+      - "packages/**"
+      - "tools/**"
+      - "scripts/i18n-check.mjs"
+      - "scripts/verify-brand-assets.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/web-ci.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "apps/web/**"
+      - "apps/admin/**"
+      - "packages/**"
+      - "tools/**"
+      - "scripts/i18n-check.mjs"
+      - "scripts/verify-brand-assets.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/web-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web-quality:
+    name: Web typecheck and i18n validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Typecheck and verify translation keys
+        run: npm run typecheck --workspace=apps/web
+
+      - name: Run web unit tests
+        run: npm test --workspace=apps/web
+
+      - name: Verify PWA and brand icon assets
+        run: npm run check:brand-assets
+
+  admin-quality:
+    name: Admin typecheck and i18n validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Typecheck and verify translation keys
+        run: npm run typecheck --workspace=apps/admin
+
+      - name: Run admin unit tests
+        run: npm test --workspace=apps/admin
+
+      - name: Typecheck and test the agent MCP package and stdio server
+        run: |
+          npm run typecheck --workspace=packages/agent-mcp
+          npm test --workspace=packages/agent-mcp
+          npm run typecheck --workspace=tools/admin-mcp
+          npm run build --workspace=tools/admin-mcp

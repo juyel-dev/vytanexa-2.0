@@ -1,0 +1,107 @@
+{
+  "findTitle": "डॉक्टर खोजें",
+  "experience": "{years}+ वर्ष अनुभव",
+  "fee": "विज़िट: {fee}",
+  "bookLead": "अपॉइंटमेंट अनुरोध",
+  "reviewCount": "{count, plural, one {# समीक्षा} other {# समीक्षाएं}}",
+  "appointment": {
+    "time": {
+      "any": "कोई भी समय",
+      "morning": "सुबह",
+      "afternoon": "दोपहर",
+      "evening": "शाम"
+    },
+    "sendFailed": "भेजने में समस्या हुई",
+    "sent": "✅ अनुरोध भेज दिया गया! चेंबर से जल्द ही संपर्क किया जाएगा।",
+    "selectChamber": "चेंबर चुनें *",
+    "mobileNumber": "मोबाइल नंबर *",
+    "preferredTime": "पसंदीदा समय",
+    "message": "संदेश (वैकल्पिक)",
+    "messagePlaceholder": "जैसे: बुखार की समस्या के लिए दिखाना है",
+    "sending": "भेजा जा रहा है...",
+    "send": "अनुरोध भेजें",
+    "callDirect": "📞 सीधे कॉल करें",
+    "whatsapp": "WhatsApp करें",
+    "disclaimer": "यह सीधी अपॉइंटमेंट बुकिंग नहीं है। चेंबर से संपर्क किया जाएगा।"
+  },
+  "chambers": {
+    "empty": "अभी तक कोई चेंबर की जानकारी नहीं जोड़ी गई है। सीधे संपर्क करें।",
+    "primaryBadge": "मुख्य",
+    "scheduleLabel": "⏰ समय-सारिणी:",
+    "status": {
+      "openNow": "🟢 आज खुला है — {time} तक",
+      "opensLater": "🟡 आज {time} पर खुलेगा",
+      "closedNextDay": "🔴 आज बंद — {day} को खुलेगा",
+      "closed": "🔴 आज बंद"
+    },
+    "visitFee": "💰 विज़िट फीस: {fee}",
+    "callShort": "कॉल",
+    "directions": "दिशा-निर्देश",
+    "timeNotAvailable": "चेंबर का समय उपलब्ध नहीं",
+    "updatedOn": "अपडेट: {date}",
+    "photos": {
+      "label": "पहचानने के लिए तस्वीरें",
+      "kind": {
+        "signboard": "साइनबोर्ड",
+        "entrance": "प्रवेश द्वार",
+        "inside": "प्रतीक्षा क्षेत्र"
+      },
+      "open": "तस्वीर देखें: {kind}",
+      "alt": "{name} — {kind}",
+      "close": "तस्वीर बंद करें"
+    }
+  },
+  "hospitalsTab": {
+    "noHospitalLink": "यह डॉक्टर किसी अस्पताल से जुड़े नहीं हैं। निजी चेंबर में मरीज़ देखते हैं।",
+    "seeChambers": "चेंबर देखें →",
+    "visitsHospitals": "यह डॉक्टर जिन अस्पतालों में जाते हैं:",
+    "seeDetails": "विवरण देखें →"
+  },
+  "info": {
+    "about": "📝 परिचय",
+    "showLess": "कम देखें ▲",
+    "showMore": "और पढ़ें ▾",
+    "education": "🎓 शिक्षा",
+    "expertiseAreas": "🏆 विशेषज्ञता के क्षेत्र",
+    "treatsConditions": "💊 इलाज की जाने वाली समस्याएं",
+    "languages": "🗣️ भाषाएं"
+  },
+  "tabs": {
+    "info": "जानकारी",
+    "chambers": "चेंबर",
+    "reviews": "समीक्षाएं",
+    "hospitals": "अस्पताल"
+  },
+  "shareAriaLabel": "शेयर करें",
+  "seeReviewsCount": "({count} समीक्षाएं देखें)",
+  "popularBadge": "🔥 लोकप्रिय",
+  "visitFeeLabel": "💰 विज़िट फीस",
+  "appointmentShort": "अपॉइंटमेंट",
+  "sort": {
+    "rating": "टॉप रेटेड",
+    "reviews": "सबसे ज़्यादा रिव्यू",
+    "feeAsc": "कम विज़िट फीस",
+    "experience": "ज़्यादा अनुभव"
+  },
+  "filterAll": "सभी",
+  "filterLabel": "फ़िल्टर",
+  "resultsCount": "{count} डॉक्टर मिले",
+  "sortByPrefix": "क्रम: ",
+  "noResultsTitle": "अभी कोई डॉक्टर नहीं मिला",
+  "noResultsHint": "फ़िल्टर बदलकर फिर कोशिश करें, या इस क्षेत्र में अभी तक कोई डॉक्टर जोड़ा नहीं गया है",
+  "noMoreDoctors": "और कोई डॉक्टर नहीं",
+  "specialtyLabel": "स्पेशलिटी",
+  "maxFeeLabel": "अधिकतम विज़िट फीस: ₹{feeMax}",
+  "ratingLabel": "रेटिंग",
+  "rating": {
+    "excellent": "4.5+ उत्कृष्ट",
+    "good": "4.0+ अच्छा",
+    "any": "कोई भी"
+  },
+  "languageLabel": "भाषा",
+  "reset": "रीसेट",
+  "seeResults": "परिणाम देखें",
+  "notFoundTitle": "डॉक्टर नहीं मिला | Vytanexa",
+  "metaDescriptionTemplate": "{name}, एक {specialty} विशेषज्ञ। {degree}। Vytanexa पर विवरण देखें और संपर्क करें।",
+  "cardFeeLabel": "विज़िट फीस"
+}

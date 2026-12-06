@@ -1,0 +1,33 @@
+{
+  "moreOptions": {
+    "title": "আরও অপশন",
+    "reportIncorrectInfo": "তথ্য ভুল আছে?"
+  },
+  "shareSheet": {
+    "whatsappSuffix": "Vytanexa-এ দেখুন",
+    "copied": "কপি হয়েছে",
+    "copy": "কপি",
+    "more": "আরো..."
+  },
+  "favoriteToggle": {
+    "add": "পছন্দের তালিকায় যোগ করুন",
+    "remove": "পছন্দের তালিকা থেকে সরান",
+    "signInPrompt": "সাইন ইন করে সেভ করুন"
+  },
+  "dataReport": {
+    "title": "ভুল তথ্য জানান",
+    "thanks": "✅ ধন্যবাদ! আমরা যাচাই করে দেখব",
+    "whatsWrong": "কোন তথ্যে সমস্যা? *",
+    "detailOptional": "বিস্তারিত (ঐচ্ছিক)",
+    "submitFailed": "রিপোর্ট জমা দিতে সমস্যা হয়েছে",
+    "submitting": "জমা হচ্ছে...",
+    "submit": "জমা দিন",
+    "reason": {
+      "wrong_phone": "ফোন নম্বর ভুল",
+      "wrong_address": "ঠিকানা ভুল",
+      "wrong_hours": "সময়সূচি ভুল",
+      "closed": "বন্ধ হয়ে গেছে",
+      "other": "অন্যান্য"
+    }
+  }
+}

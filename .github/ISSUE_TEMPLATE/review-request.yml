@@ -1,0 +1,14 @@
+name: Review request
+description: Ask for review of a PR, file or design
+labels: ["type:review", "status:new"]
+body:
+  - type: input
+    id: target
+    attributes: { label: PR / file / design link }
+    validations: { required: true }
+  - type: textarea
+    id: focus
+    attributes: { label: Focus areas, placeholder: "security, accessibility, regressions, missing tests" }
+  - type: textarea
+    id: acceptance
+    attributes: { label: What a good review contains }

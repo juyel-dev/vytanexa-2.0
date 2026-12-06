@@ -1,0 +1,22 @@
+{
+  "markAllRead": "সব পড়া হয়েছে",
+  "emptyState": "কোনো নোটিফিকেশন নেই",
+  "noMoreNotifications": "আর কোনো নোটিফিকেশন নেই",
+  "loadMore": "আরও পুরনো নোটিফিকেশন দেখুন",
+  "loadingMore": "লোড হচ্ছে…",
+  "loadMoreFailed": "আরও লোড করা যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।",
+  "readSaveFailed": "পড়া হয়েছে বলে সেভ করা যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।",
+  "retry": "আবার চেষ্টা করুন",
+  "filterLabel": "নোটিফিকেশন ফিল্টার",
+  "filterAll": "সব",
+  "filterUnread": "অপঠিত ({count})",
+  "groupToday": "আজ",
+  "groupYesterday": "গতকাল",
+  "groupEarlier": "আগের",
+  "markRead": "পড়া হয়েছে চিহ্নিত করুন",
+  "markUnread": "অপঠিত চিহ্নিত করুন",
+  "emptyHint": "স্বাস্থ্য সতর্কতা ও আপনার প্রশ্নের উত্তর এখানে দেখা যাবে।",
+  "allCaughtUp": "সব দেখা হয়ে গেছে",
+  "allCaughtUpHint": "এখন কোনো অপঠিত নোটিফিকেশন নেই।",
+  "unreadAria": "{count}টি অপঠিত নোটিফিকেশন"
+}

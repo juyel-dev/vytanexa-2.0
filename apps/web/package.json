@@ -1,0 +1,42 @@
+{
+  "name": "@vytanexa/web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 3000 -H 0.0.0.0",
+    "build": "next build",
+    "start": "next start -p 3000 -H 0.0.0.0",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit && npm run i18n:check && node ../../scripts/check-z-index.mjs",
+    "i18n:check": "node ../../scripts/i18n-check.mjs messages bn",
+    "test": "node --experimental-strip-types --test \"src/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@serwist/next": "^9.5.13",
+    "@serwist/window": "^9.5.13",
+    "@supabase/ssr": "^0.12.3",
+    "@supabase/supabase-js": "^2.45.4",
+    "lucide-react": "^0.446.0",
+    "next": "^14.2.15",
+    "next-intl": "^3.26.5",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "serwist": "^9.5.13",
+    "simple-icons": "^16.38.1",
+    "zod": "^3.25.76",
+    "zustand": "^4.5.5"
+  },
+  "devDependencies": {
+    "@serwist/cli": "^9.5.13",
+    "@types/node": "^20.14.15",
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "@vytanexa/config": "*",
+    "@vytanexa/database": "*",
+    "@vytanexa/i18n": "*",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.47",
+    "tailwindcss": "^3.4.13",
+    "typescript": "^5.5.4"
+  }
+}

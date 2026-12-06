@@ -1,0 +1,52 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Next.js
+.next/
+out/
+build/
+dist/
+
+# Environment variables — never commit real secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Supabase local
+.supabase/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# Editor/OS
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# TypeScript
+*.tsbuildinfo
+next-env.d.ts
+
+# Testing
+coverage/
+
+# PWA service worker (Serwist) generated — never commit, regenerated on build
+**/public/sw.js
+**/public/workbox-*.js
+**/public/fallback-*.js
+**/public/sw.js.map
+**/public/swe-worker-*.js
+
+# Misc
+.turbo/
+.vercel/
+
+# Generated local UI screenshots
+artifacts/screenshots/

@@ -1,0 +1,107 @@
+{
+  "findTitle": "Find doctors",
+  "experience": "{years}+ years experience",
+  "fee": "Visit: {fee}",
+  "bookLead": "Request appointment",
+  "reviewCount": "{count, plural, one {# review} other {# reviews}}",
+  "appointment": {
+    "time": {
+      "any": "Any time",
+      "morning": "Morning",
+      "afternoon": "Afternoon",
+      "evening": "Evening"
+    },
+    "sendFailed": "Failed to send",
+    "sent": "✅ Request sent! The chamber will contact you shortly.",
+    "selectChamber": "Select chamber *",
+    "mobileNumber": "Mobile number *",
+    "preferredTime": "Preferred time",
+    "message": "Message (optional)",
+    "messagePlaceholder": "e.g. want to see about a fever",
+    "sending": "Sending...",
+    "send": "Send request",
+    "callDirect": "📞 Call directly",
+    "whatsapp": "WhatsApp",
+    "disclaimer": "This is not a direct appointment booking. The chamber will contact you."
+  },
+  "chambers": {
+    "empty": "No chamber information added yet. Please contact directly.",
+    "primaryBadge": "Primary",
+    "scheduleLabel": "⏰ Schedule:",
+    "status": {
+      "openNow": "🟢 Open today — until {time}",
+      "opensLater": "🟡 Opens today at {time}",
+      "closedNextDay": "🔴 Closed today — opens {day}",
+      "closed": "🔴 Closed today"
+    },
+    "visitFee": "💰 Visit fee: {fee}",
+    "callShort": "Call",
+    "directions": "Directions",
+    "timeNotAvailable": "Visiting time not available",
+    "updatedOn": "Updated {date}",
+    "photos": {
+      "label": "Photos to help you find it",
+      "kind": {
+        "signboard": "Signboard",
+        "entrance": "Entrance",
+        "inside": "Waiting area"
+      },
+      "open": "View photo: {kind}",
+      "alt": "{name} — {kind}",
+      "close": "Close photo"
+    }
+  },
+  "hospitalsTab": {
+    "noHospitalLink": "This doctor is not affiliated with any hospital. Sees patients at a private chamber.",
+    "seeChambers": "See chambers →",
+    "visitsHospitals": "Hospitals this doctor visits:",
+    "seeDetails": "See details →"
+  },
+  "info": {
+    "about": "📝 About",
+    "showLess": "Show less ▲",
+    "showMore": "Read more ▾",
+    "education": "🎓 Education",
+    "expertiseAreas": "🏆 Areas of Expertise",
+    "treatsConditions": "💊 Conditions Treated",
+    "languages": "🗣️ Languages"
+  },
+  "tabs": {
+    "info": "Info",
+    "chambers": "Chambers",
+    "reviews": "Reviews",
+    "hospitals": "Hospitals"
+  },
+  "shareAriaLabel": "Share",
+  "seeReviewsCount": "(See {count} reviews)",
+  "popularBadge": "🔥 Popular",
+  "visitFeeLabel": "💰 Visit fee",
+  "appointmentShort": "Appointment",
+  "sort": {
+    "rating": "Top rated",
+    "reviews": "Most reviewed",
+    "feeAsc": "Lowest fee",
+    "experience": "Most experienced"
+  },
+  "filterAll": "All",
+  "filterLabel": "Filter",
+  "resultsCount": "{count} doctors found",
+  "sortByPrefix": "Sort: ",
+  "noResultsTitle": "No doctors found right now",
+  "noResultsHint": "Try changing the filters, or no doctors have been added in this area yet",
+  "noMoreDoctors": "No more doctors",
+  "specialtyLabel": "Specialty",
+  "maxFeeLabel": "Max visit fee: ₹{feeMax}",
+  "ratingLabel": "Rating",
+  "rating": {
+    "excellent": "4.5+ Excellent",
+    "good": "4.0+ Good",
+    "any": "Any"
+  },
+  "languageLabel": "Language",
+  "reset": "Reset",
+  "seeResults": "See results",
+  "notFoundTitle": "Doctor not found | Vytanexa",
+  "metaDescriptionTemplate": "{name}, a {specialty} specialist. {degree}. See details and contact on Vytanexa.",
+  "cardFeeLabel": "Visit fee"
+}

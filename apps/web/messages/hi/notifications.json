@@ -1,0 +1,22 @@
+{
+  "markAllRead": "सभी पढ़े गए",
+  "emptyState": "कोई नोटिफिकेशन नहीं",
+  "noMoreNotifications": "और कोई नोटिफिकेशन नहीं",
+  "loadMore": "पुरानी सूचनाएँ देखें",
+  "loadingMore": "लोड हो रहा है…",
+  "loadMoreFailed": "और लोड नहीं हो सका। इंटरनेट जाँचकर फिर कोशिश करें।",
+  "readSaveFailed": "पढ़ा हुआ सेव नहीं हो सका। इंटरनेट जाँचकर फिर कोशिश करें।",
+  "retry": "फिर कोशिश करें",
+  "filterLabel": "सूचना फ़िल्टर",
+  "filterAll": "सभी",
+  "filterUnread": "अपठित ({count})",
+  "groupToday": "आज",
+  "groupYesterday": "कल",
+  "groupEarlier": "पहले",
+  "markRead": "पढ़ा हुआ चिह्नित करें",
+  "markUnread": "अपठित चिह्नित करें",
+  "emptyHint": "स्वास्थ्य अलर्ट और आपके सवालों के जवाब यहाँ दिखेंगे।",
+  "allCaughtUp": "सब देख लिया",
+  "allCaughtUpHint": "अभी कोई अपठित सूचना नहीं है।",
+  "unreadAria": "{count} अपठित सूचनाएँ"
+}

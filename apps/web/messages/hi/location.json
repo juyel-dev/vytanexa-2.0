@@ -1,0 +1,13 @@
+{
+  "chipPlaceholder": "स्थान चुनें",
+  "sheetTitle": "अपना स्थान चुनें",
+  "step": {
+    "state": "राज्य चुनें",
+    "district": "जिला चुनें",
+    "sub_district": "क्षेत्र चुनें (वैकल्पिक)"
+  },
+  "noStatesYet": "अभी तक कोई राज्य नहीं जोड़ा गया",
+  "noSubDivisionsYet": "इस क्षेत्र में अभी तक कोई उप-विभाग नहीं जोड़ा गया",
+  "noSearchResults": "कोई मेल खाता स्थान नहीं मिला",
+  "skipUseDistrictOnly": "छोड़ें — केवल जिला उपयोग करें"
+}

@@ -1,0 +1,66 @@
+{
+  "pageTitle": "আমার অ্যাকাউন্ট",
+  "editProfileTitle": "প্রোফাইল সম্পাদনা",
+  "defaultUserName": "ব্যবহারকারী",
+  "editProfile": "সম্পাদনা করুন",
+  "rows": {
+    "favorites": "পছন্দের তালিকা",
+    "appointmentHistory": "অ্যাপয়েন্টমেন্ট অনুরোধ হিস্টরি",
+    "myQa": "আমার প্রশ্ন ও উত্তর",
+    "myReviews": "আমার রিভিউ"
+  },
+  "deleteAccount": "অ্যাকাউন্ট মুছে ফেলুন",
+  "deleteAccountFailed": "অ্যাকাউন্ট মুছতে সমস্যা হয়েছে",
+  "deleteConfirmTitle": "অ্যাকাউন্ট মুছে ফেলুন?",
+  "deleteConfirmWord": "মুছুন",
+  "deleteConfirmBody": "এই কাজটি ফেরানো যাবে না। নিশ্চিত করতে নিচে <b>{word}</b> লিখুন।",
+  "deleteConfirmButton": "মুছে ফেলুন",
+  "profile": {
+    "phoneLabel": "মোবাইল নম্বর",
+    "phoneReadonlyNotice": "নম্বর পরিবর্তন করতে OTP যাচাইকরণ প্রয়োজন (শীঘ্রই আসছে)",
+    "emailLabel": "ইমেইল (ঐচ্ছিক)",
+    "locationLabel": "ডিফল্ট অবস্থান",
+    "updateFailed": "আপডেট করতে সমস্যা হয়েছে",
+    "saved": "✅ সংরক্ষণ করা হয়েছে",
+    "saving": "সংরক্ষণ হচ্ছে...",
+    "publicNameLabel": "প্রকাশ্যে দেখাবে",
+    "publicNameHint": "রিভিউ, প্রশ্ন ও উত্তরে শুধু আপনার প্রথম নাম ও শেষ নামের আদ্যক্ষর দেখাবে।"
+  },
+  "favorites": {
+    "emptyTitle": "এখনো কোনো পছন্দ যোগ করেননি",
+    "findDoctors": "ডাক্তার খুঁজুন →",
+    "noDoctors": "পছন্দের তালিকায় কোনো ডাক্তার নেই",
+    "noHospitals": "পছন্দের তালিকায় কোনো হাসপাতাল নেই"
+  },
+  "status": {
+    "lead": {
+      "new": "অপেক্ষমাণ",
+      "contacted": "যোগাযোগ করা হয়েছে",
+      "completed": "সম্পন্ন",
+      "cancelled": "বাতিল",
+      "spam": "বাতিল"
+    },
+    "moderation": {
+      "pending": "🟡 অনুমোদনের অপেক্ষায়",
+      "approved": "✅ প্রকাশিত",
+      "rejected": "❌ প্রত্যাখ্যাত"
+    }
+  },
+  "history": {
+    "noHistoryYet": "এখনো কোনো অ্যাপয়েন্টমেন্ট অনুরোধ নেই",
+    "requestedAgo": "{time} অনুরোধ করা হয়েছে"
+  },
+  "myReviews": {
+    "noReviewsYet": "আপনি এখনো কোনো রিভিউ দেননি",
+    "entityNotFound": "তথ্য পাওয়া যায়নি"
+  },
+  "myQa": {
+    "noQuestionsYet": "আপনি এখনো কোনো প্রশ্ন করেননি",
+    "tabQuestions": "আমার প্রশ্ন",
+    "tabAnswers": "আমার উত্তর",
+    "noAnswersYet": "আপনি এখনও কোনো প্রশ্নের উত্তর দেননি",
+    "answerTo": "যে প্রশ্নের উত্তর",
+    "questionUnavailable": "প্রশ্নটি আর পাওয়া যাচ্ছে না",
+    "browseQuestions": "প্রশ্নগুলো দেখুন"
+  }
+}

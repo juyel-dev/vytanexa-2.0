@@ -1,0 +1,33 @@
+{
+  "name": "vytanexa",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Vytanexa \u2014 nationwide healthcare discovery & coordination platform. Monorepo: user app, admin panel, shared packages.",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=apps/web",
+    "build": "npm run build --workspace=apps/web",
+    "start": "npm run start --workspace=apps/web",
+    "dev:web": "npm run dev --workspace=apps/web",
+    "dev:admin": "npm run dev --workspace=apps/admin",
+    "build:web": "npm run build --workspace=apps/web",
+    "build:admin": "npm run build --workspace=apps/admin",
+    "lint": "npm run lint --workspaces --if-present",
+    "check:brand-assets": "node scripts/verify-brand-assets.mjs",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "db:start": "npx --yes supabase@3.1.0 start",
+    "db:reset:local": "npx --yes supabase@3.1.0 db reset --local",
+    "db:test": "npx --yes supabase@3.1.0 test db",
+    "db:lint": "npx --yes supabase@3.1.0 db lint --level error",
+    "db:stop": "npx --yes supabase@3.1.0 stop",
+    "screenshots:install": "npm install --prefix tools/screenshots",
+    "screenshots:auth": "npm --prefix tools/screenshots run auth",
+    "screenshots": "npm --prefix tools/screenshots run capture"
+  },
+  "engines": {
+    "node": ">=18.18.0"
+  }
+}

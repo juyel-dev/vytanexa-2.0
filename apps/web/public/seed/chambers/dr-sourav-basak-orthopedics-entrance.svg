@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" width="600" height="450" role="img"><rect width="600" height="450" fill="#DDEBF3"/><rect y="350" width="600" height="100" fill="#A9B2B9"/>
+<rect x="120" y="60" width="360" height="300" fill="#F1E8F6"/><rect x="120" y="60" width="360" height="22" fill="#8A4FA0"/>
+<rect x="230" y="130" width="140" height="230" rx="6" fill="#8A4FA0" opacity=".9"/><rect x="244" y="144" width="52" height="150" fill="#D9ECF7"/><rect x="304" y="144" width="52" height="150" fill="#D9ECF7"/><circle cx="296" cy="300" r="5" fill="#fff"/><circle cx="304" cy="300" r="5" fill="#fff"/>
+<rect x="215" y="350" width="170" height="14" fill="#C9CFD4"/><rect x="200" y="364" width="200" height="14" fill="#BAC1C7"/><rect x="185" y="378" width="230" height="14" fill="#ABB3BA"/>
+<rect x="400" y="150" width="76" height="38" rx="4" fill="#fff" stroke="#8A4FA0" stroke-width="3"/><path d="M414.3333333333333 161.0h5.333333333333333v5.333333333333334h5.333333333333334v5.333333333333333h-5.333333333333334v5.333333333333334h-5.333333333333333v-5.333333333333334h-5.333333333333334v-5.333333333333333h5.333333333333334z" fill="#D64545"/><text x="428" y="173" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#1F2A37">Chamber</text>
+<path d="M136 170h64l-14-12m14 12l-14 12" stroke="#8A4FA0" stroke-width="4" fill="none" stroke-linecap="round"/>
+<rect x="52" y="250" width="12" height="110" fill="#6B4F3A"/><circle cx="58" cy="226" r="46" fill="#4C8C5A"/><rect x="528" y="250" width="12" height="110" fill="#6B4F3A"/><circle cx="534" cy="226" r="46" fill="#5A9C68"/>
+<text x="300" y="425" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#fff">Ground floor · Orthopaedics</text></svg>

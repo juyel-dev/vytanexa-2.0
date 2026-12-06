@@ -1,0 +1,171 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ImagePlus, Trash2, Loader2 } from 'lucide-react';
+import { CHAMBER_PHOTO_KINDS, CHAMBER_PHOTO_KIND_LABELS, type ChamberPhotoKind } from '@/lib/chamber-photos';
+import { resizeToWebp } from '@/lib/image-resize';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+
+type Photo = { id: string; kind: ChamberPhotoKind; url: string };
+
+/**
+ * Up to three photos per saved chamber (one per kind). Uploads and deletes act immediately and
+ * independently of the doctor form's Save button, so the panel only appears for saved chambers.
+ */
+export function ChamberPhotosPanel({ chamberId }: { chamberId: string }) {
+  const [photos, setPhotos] = useState<Photo[] | null>(null);
+  const [loadError, setLoadError] = useState('');
+  const [busyKind, setBusyKind] = useState<ChamberPhotoKind | null>(null);
+  const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  const [removing, setRemoving] = useState<Photo | null>(null);
+  const inputs = useRef<Partial<Record<ChamberPhotoKind, HTMLInputElement | null>>>({});
+
+  const load = useCallback(async () => {
+    setLoadError('');
+    try {
+      const res = await fetch(`/api/admin/chamber-photos?chamber_id=${chamberId}`, { cache: 'no-store' });
+      const json = (await res.json().catch(() => ({}))) as { photos?: Photo[]; error?: string };
+      if (!res.ok) throw new Error(json.error ?? 'ছবি লোড করা যায়নি');
+      setPhotos(json.photos ?? []);
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : 'ছবি লোড করা যায়নি');
+    }
+  }, [chamberId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const upload = async (kind: ChamberPhotoKind, file: File) => {
+    setBusyKind(kind);
+    setMessage(null);
+    try {
+      const blob = await resizeToWebp(file);
+      const body = new FormData();
+      body.set('chamber_id', chamberId);
+      body.set('kind', kind);
+      body.set('file', new File([blob], 'photo.webp', { type: 'image/webp' }));
+      const res = await fetch('/api/admin/chamber-photos', { method: 'POST', body });
+      const json = (await res.json().catch(() => ({}))) as { photo?: Photo; error?: string };
+      if (!res.ok || !json.photo) throw new Error(json.error ?? 'ছবি আপলোড করা যায়নি');
+      setPhotos((prev) => [...(prev ?? []).filter((p) => p.kind !== kind), json.photo!]);
+      setMessage({ tone: 'ok', text: 'ছবি সংরক্ষিত হয়েছে' });
+    } catch (e) {
+      setMessage({ tone: 'error', text: e instanceof Error ? e.message : 'ছবি আপলোড করা যায়নি' });
+    } finally {
+      setBusyKind(null);
+      const input = inputs.current[kind];
+      if (input) input.value = '';
+    }
+  };
+
+  const remove = async (photo: Photo) => {
+    setBusyKind(photo.kind);
+    setMessage(null);
+    try {
+      const res = await fetch(`/api/admin/chamber-photos/${photo.id}`, { method: 'DELETE' });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(json.error ?? 'ছবি মুছতে পারা যায়নি');
+      setPhotos((prev) => (prev ?? []).filter((p) => p.id !== photo.id));
+      setMessage({ tone: 'ok', text: 'ছবি মুছে ফেলা হয়েছে' });
+    } catch (e) {
+      setMessage({ tone: 'error', text: e instanceof Error ? e.message : 'ছবি মুছতে পারা যায়নি' });
+    } finally {
+      setBusyKind(null);
+      setRemoving(null);
+    }
+  };
+
+  return (
+    <div className="mt-4 rounded-lg border border-admin-border bg-neutral-50 p-3">
+      <h5 className="text-admin-body font-semibold text-neutral-900">চেম্বারের ছবি (সর্বোচ্চ ৩টি)</h5>
+      <p className="mt-0.5 text-admin-small text-neutral-500">
+        ছবি আপলোডের সঙ্গে সঙ্গে সংরক্ষিত হয়, ডাক্তার ফর্মের সংরক্ষণ বাটন লাগে না। ছবি স্বয়ংক্রিয়ভাবে ছোট করা হয়। মানুষের মুখ বা রোগীর ছবি দেবেন না।
+      </p>
+
+      {loadError && (
+        <p className="mt-2 text-admin-small text-emergency-600">
+          {loadError}{' '}
+          <button type="button" onClick={() => void load()} className="min-h-[44px] underline">আবার চেষ্টা করুন</button>
+        </p>
+      )}
+
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {CHAMBER_PHOTO_KINDS.map((kind) => {
+          const photo = photos?.find((p) => p.kind === kind);
+          const label = CHAMBER_PHOTO_KIND_LABELS[kind];
+          const busy = busyKind === kind;
+          return (
+            <div key={kind} className="flex flex-col gap-2 rounded-md border border-admin-border bg-white p-2">
+              <div>
+                <p className="text-admin-small font-medium text-neutral-800">{label.title}</p>
+                <p className="text-[11px] text-neutral-500">{label.hint}</p>
+              </div>
+              <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded bg-neutral-100">
+                {photo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={photo.url} alt={label.title} className="h-full w-full object-cover" />
+                ) : (
+                  <span className="text-admin-small text-neutral-400">{photos === null && !loadError ? 'লোড হচ্ছে…' : 'ছবি নেই'}</span>
+                )}
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={busyKind !== null || photos === null}
+                  onClick={() => inputs.current[kind]?.click()}
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-md border border-admin-border bg-white px-2 text-admin-small font-medium text-neutral-700 hover:bg-neutral-50 disabled:opacity-50"
+                >
+                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
+                  {photo ? 'বদলান' : 'যোগ করুন'}
+                </button>
+                {photo && (
+                  <button
+                    type="button"
+                    disabled={busyKind !== null}
+                    onClick={() => setRemoving(photo)}
+                    aria-label={`${label.title} মুছুন`}
+                    className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-md border border-admin-border bg-white text-emergency-600 hover:bg-emergency-50 disabled:opacity-50"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                )}
+                <input
+                  ref={(el) => {
+                    inputs.current[kind] = el;
+                  }}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void upload(kind, file);
+                  }}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {message && (
+        <p role="status" className={`mt-2 text-admin-small ${message.tone === 'ok' ? 'text-life-700' : 'text-emergency-600'}`}>
+          {message.text}
+        </p>
+      )}
+
+      <ConfirmDialog
+        open={removing !== null}
+        title="ছবি মুছবেন?"
+        description="ছবিটি পাবলিক পেজ থেকেও সরে যাবে। এটি ফেরানো যাবে না।"
+        confirmLabel="মুছুন"
+        variant="danger"
+        busy={busyKind !== null}
+        onConfirm={() => {
+          if (removing) void remove(removing);
+        }}
+        onCancel={() => setRemoving(null)}
+      />
+    </div>
+  );
+}

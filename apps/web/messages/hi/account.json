@@ -1,0 +1,66 @@
+{
+  "pageTitle": "मेरा अकाउंट",
+  "editProfileTitle": "प्रोफाइल संपादित करें",
+  "defaultUserName": "उपयोगकर्ता",
+  "editProfile": "संपादित करें",
+  "rows": {
+    "favorites": "पसंदीदा सूची",
+    "appointmentHistory": "अपॉइंटमेंट अनुरोध इतिहास",
+    "myQa": "मेरे प्रश्न और उत्तर",
+    "myReviews": "मेरी समीक्षाएं"
+  },
+  "deleteAccount": "अकाउंट हटाएं",
+  "deleteAccountFailed": "अकाउंट हटाया नहीं जा सका",
+  "deleteConfirmTitle": "अकाउंट हटाएं?",
+  "deleteConfirmWord": "हटाएं",
+  "deleteConfirmBody": "यह वापस नहीं हो सकता। पुष्टि के लिए नीचे <b>{word}</b> लिखें।",
+  "deleteConfirmButton": "हटाएं",
+  "profile": {
+    "phoneLabel": "मोबाइल नंबर",
+    "phoneReadonlyNotice": "नंबर बदलने के लिए OTP सत्यापन आवश्यक है (जल्द आ रहा है)",
+    "emailLabel": "ईमेल (वैकल्पिक)",
+    "locationLabel": "डिफ़ॉल्ट स्थान",
+    "updateFailed": "अपडेट नहीं हो सका",
+    "saved": "✅ सहेजा गया",
+    "saving": "सहेजा जा रहा है...",
+    "publicNameLabel": "सार्वजनिक रूप से दिखेगा",
+    "publicNameHint": "रिव्यू, सवाल और जवाब में सिर्फ़ आपका पहला नाम और अंतिम नाम का पहला अक्षर दिखेगा।"
+  },
+  "favorites": {
+    "emptyTitle": "अभी तक आपने कोई पसंदीदा नहीं जोड़ा है",
+    "findDoctors": "डॉक्टर खोजें →",
+    "noDoctors": "आपकी पसंदीदा सूची में कोई डॉक्टर नहीं है",
+    "noHospitals": "आपकी पसंदीदा सूची में कोई अस्पताल नहीं है"
+  },
+  "status": {
+    "lead": {
+      "new": "लंबित",
+      "contacted": "संपर्क किया गया",
+      "completed": "पूर्ण",
+      "cancelled": "रद्द",
+      "spam": "रद्द"
+    },
+    "moderation": {
+      "pending": "🟡 अनुमोदन की प्रतीक्षा में",
+      "approved": "✅ प्रकाशित",
+      "rejected": "❌ अस्वीकृत"
+    }
+  },
+  "history": {
+    "noHistoryYet": "अभी तक कोई अपॉइंटमेंट अनुरोध नहीं है",
+    "requestedAgo": "{time} अनुरोध किया गया"
+  },
+  "myReviews": {
+    "noReviewsYet": "आपने अभी तक कोई समीक्षा नहीं लिखी है",
+    "entityNotFound": "जानकारी नहीं मिली"
+  },
+  "myQa": {
+    "noQuestionsYet": "आपने अभी तक कोई प्रश्न नहीं पूछा है",
+    "tabQuestions": "मेरे प्रश्न",
+    "tabAnswers": "मेरे उत्तर",
+    "noAnswersYet": "आपने अभी तक किसी प्रश्न का उत्तर नहीं दिया",
+    "answerTo": "इस प्रश्न का उत्तर",
+    "questionUnavailable": "यह प्रश्न अब उपलब्ध नहीं है",
+    "browseQuestions": "प्रश्न देखें"
+  }
+}

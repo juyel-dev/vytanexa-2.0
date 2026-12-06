@@ -1,0 +1,80 @@
+{
+  "type": {
+    "hospital": "Hospital",
+    "clinic": "Clinic",
+    "diagnostic": "Diagnostic",
+    "nursing_home": "Nursing Home"
+  },
+  "facility": {
+    "icu": "🩺 ICU",
+    "ambulance": "🚑 Ambulance",
+    "emergency_24h": "🚨 24/7 Emergency",
+    "blood_bank": "🩸 Blood Bank",
+    "pharmacy": "💊 Pharmacy",
+    "parking": "🅿️ Parking",
+    "lab": "🧪 Lab",
+    "wheelchair": "♿ Wheelchair access",
+    "report_online": "📄 Online reports"
+  },
+  "emergencyDeptBadge": "🚨 Emergency Dept.",
+  "matchedTest": "✅ This test is available: {label}",
+  "services": {
+    "category": {
+      "blood": "🩸 Blood Tests",
+      "imaging": "📷 Imaging",
+      "cardiac": "🫀 Cardiac Tests",
+      "general": "🩺 General Services"
+    },
+    "generalKey": {
+      "icu": "🩺 ICU",
+      "ambulance": "🚑 Ambulance Service",
+      "emergency_24h": "🚨 24/7 Emergency Dept.",
+      "blood_bank": "🩸 Blood Bank",
+      "pharmacy": "💊 Pharmacy",
+      "parking": "🅿️ Parking"
+    },
+    "empty": "No service information added yet.",
+    "callForInfo": "Call for more information",
+    "generalSectionHeading": "🏥 General Services"
+  },
+  "doctorsTab": {
+    "empty": "No doctor information added yet."
+  },
+  "info": {
+    "about": "📝 About",
+    "showLess": "Show less ▲",
+    "showMore": "Read more ▾",
+    "facilities": "🏥 Facilities",
+    "openingHours": "🕐 Opening hours",
+    "open24h": "Open 24 hours",
+    "noScheduleYet": "Schedule not added yet",
+    "address": "📍 Address",
+    "seeDirections": "See directions"
+  },
+  "typeFull": {
+    "hospital": "Government Hospital",
+    "clinic": "Clinic",
+    "diagnostic": "Diagnostic Center",
+    "nursing_home": "Nursing Home"
+  },
+  "tabs": {
+    "info": "Info",
+    "doctors": "Doctors",
+    "services": "Services",
+    "reviews": "Reviews"
+  },
+  "emergencyBadgeShort": "🚨 Emergency",
+  "verifiedBadge": "✅ Verified",
+  "reviewCountLabel": "({count} reviews)",
+  "emergency247Label": "🚨 24×7 Emergency Services",
+  "callCta": "Call",
+  "directionsCta": "Directions",
+  "imageAltSuffix": "Photo {n}",
+  "filterAll": "All",
+  "resultsCountLabel": "{count} found",
+  "noHospitalsFound": "No hospitals found right now",
+  "noMoreHospitals": "No more hospitals",
+  "pageTitle": "Hospitals",
+  "notFoundTitle": "Hospital not found | Vytanexa",
+  "metaDescriptionTemplate": "{name} — See details, contact, and get directions on Vytanexa."
+}

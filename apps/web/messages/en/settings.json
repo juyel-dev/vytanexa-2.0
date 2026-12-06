@@ -1,0 +1,19 @@
+{
+  "title": "Settings",
+  "language": "Language",
+  "location": "Default location",
+  "notifications": "Notifications",
+  "privacy": "Privacy",
+  "about": "About app",
+  "version": "Version",
+  "clearCache": "Clear cache",
+  "notifGeneral": "General announcements",
+  "notifEmergency": "Emergency alerts",
+  "notifArticles": "Health tips & articles",
+  "signInForNotifications": "Sign in to get notifications →",
+  "exportRequestSent": "✅ Request sent",
+  "downloadMyData": "Download my data",
+  "cacheCleared": "✅ Cache cleared",
+  "clearCacheHint": "If the app isn't working properly",
+  "locked": "(Locked)"
+}

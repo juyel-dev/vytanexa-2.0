@@ -1,0 +1,140 @@
+name: Screenshots
+
+# Manual only. Never part of regular CI. Default OFF: nothing runs unless "enable" is ticked.
+on:
+  workflow_dispatch:
+    inputs:
+      enable:
+        description: Enable screenshot generation (safety switch)
+        type: boolean
+        default: false
+      base_url:
+        description: Site to capture
+        type: string
+        default: https://vytanexa-web.vercel.app
+      pages:
+        description: '"all" or comma-separated page ids (e.g. home,doctors,hospitals). Ids are listed in the validate job.'
+        type: string
+        default: ""
+      routes:
+        description: Comma-separated explicit paths, incl. real dynamic URLs (e.g. /doctors/dr-x,/westbengal/kolkata)
+        type: string
+        default: ""
+      themes:
+        description: Theme
+        type: choice
+        options: [light, dark, both]
+        default: light
+      viewports:
+        description: Viewport
+        type: choice
+        options: [desktop, mobile, both]
+        default: both
+      auth:
+        description: Authentication (authenticated needs the SCREENSHOT_AUTH_STATE secret)
+        type: choice
+        options: [anonymous, authenticated, both]
+        default: anonymous
+      states:
+        description: 'Interaction states from tools/screenshots/states.json: "none", "all" or comma-separated ids'
+        type: string
+        default: none
+      publish:
+        description: Also publish images to the screenshots-preview branch
+        type: boolean
+        default: false
+
+concurrency:
+  group: screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  SCREENSHOT_ENABLE: ${{ inputs.enable }}
+  SCREENSHOT_BASE_URL: ${{ inputs.base_url }}
+  SCREENSHOT_PAGES: ${{ inputs.pages }}
+  SCREENSHOT_ROUTES: ${{ inputs.routes }}
+  SCREENSHOT_THEMES: ${{ inputs.themes }}
+  SCREENSHOT_VIEWPORTS: ${{ inputs.viewports }}
+  SCREENSHOT_AUTH: ${{ inputs.auth }}
+  SCREENSHOT_STATES: ${{ inputs.states }}
+  SCREENSHOT_AUTH_STATE: ${{ secrets.SCREENSHOT_AUTH_STATE }}
+
+jobs:
+  validate:
+    # No dependencies, no browser: a bad selection fails here, before any install or build.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate selection and print the capture matrix
+        run: node tools/screenshots/plan.mjs
+
+  capture:
+    needs: validate
+    if: ${{ inputs.enable }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Cache Playwright browsers
+        id: pw
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Install Chromium
+        run: |
+          if [ "${{ steps.pw.outputs.cache-hit }}" = "true" ]; then npx playwright install-deps chromium; else npx playwright install --with-deps chromium; fi
+      - name: Capture
+        run: node tools/screenshots/capture.mjs
+      # Uploaded even when some captures failed; the job is still marked failed.
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: screenshots
+          path: artifacts/screenshots
+          if-no-files-found: ignore
+          retention-days: 14
+
+  publish:
+    needs: capture
+    if: ${{ always() && inputs.enable && inputs.publish && needs.capture.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: screenshots
+          path: shots
+      - name: Publish to the screenshots-preview branch
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.run_id }}
+        run: |
+          set -e
+          dir=$(ls -d shots/*/ | tail -1)
+          out=$(mktemp -d)
+          # Only generated images and reports: no source, dependencies or build output.
+          (cd "$dir" && find . -type f \( -name '*.png' -o -name 'report.json' -o -name 'README.md' \) -print0 | xargs -0 -I{} cp --parents {} "$out")
+          cd "$out"
+          git init -q -b screenshots-preview
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Screenshots (run $RUN)"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${REPO}.git" screenshots-preview

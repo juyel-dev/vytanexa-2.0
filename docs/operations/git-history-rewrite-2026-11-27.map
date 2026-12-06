@@ -1,0 +1,42 @@
+c59fba0b5c136b52a1965c0403048b309da93d08 4f44383eb3bd3df174f5dc2ff4b93ff632da8434  c59fba0 -> 4f44383  Audit log: agent badge, actor filter and PII redaction (#27)
+19997d18e113b4ecb51ee71555a5c5d399d3888f 6870c6ede963426f40f8bd887d71f5e8fc2be486  19997d1 -> 6870c6e  Tests: agent policy unit tests and agent access pgTAP suite (#28)
+a744121b79ac0a670560a4d0f4ba708d81ce378d de44cc906e877ec3b99d3412b0a18da85ae201c2  a744121 -> de44cc9  Approvals: before/after diff and stale-target protection (#29)
+d3a2710a4bfa52cce239c41d2a79b9856948a718 908e0af8acbe36ffe0fe03ea9ae27dc187904fac  d3a2710 -> 908e0af  Notify the admin on Telegram when an agent action needs approval (#30)
+8e6b9600785d5e3f9548853259caa4f8105a8a72 6b4ff2843ea0d9730979b4b162aafcf0455c6012  8e6b960 -> 6b4ff28  Approvals: filters and batch approve (#31)
+fb9c3ff9010c35ebf9951b8cae8c4a72761086a7 e681911625bd724e424a7b3c122cf73cc5361fce  fb9c3ff -> e681911  Agent access: policy presets and daily limits on auto-allow (#32)
+5a2751116963d22d85db9b7481735b794344febf 570ca5e7028134c7015a516f0a050ecb3ed5ef16  5a27511 -> 570ca5e  Agent digest: weekly report, anomaly alerts, 7-day summary (#33)
+5cecdaa9d2d674c920f705dec03aa4321fc24e28 c396472ac9829bf7787e9e228c7c9f3d715daf42  5cecdaa -> c396472  Moderation shadow mode: agent suggestions scored against human decisio
+dfd690356d72fb898e2025d2c34b2c9b4eb9106c ea3133de980d7c4d006a48fb82b7e88b4fb7e785  dfd6903 -> ea3133d  Ratings: reviews are the single source of truth; harden recompute (#35
+a50414f6cf1abe480ff405a122089a5c68c317af f9e9d09be0ce8e0f7d36b7a206605d4ac19a0003  a50414f -> f9e9d09  feat(agent): remote Streamable HTTP MCP endpoint + MCP SDK v2 migratio
+0c067fe7c39492b4702ad4768e77de0d17c5befb faf074439f5f199f5c8f3507ee161ef3ad9a1851  0c067fe -> faf0744  docs+db: ADR-0001 OAuth for remote MCP and oauth_* schema (#37)
+bc23c37ee91732e86da86f65724eb77ea1066612 1fdad5e661d596b4c4967ae7460637ba8e6e0a22  bc23c37 -> 1fdad5e  feat(oauth): pure OAuth 2.1 core and authorization-server service with
+4d5b9e9271ddf6fc923db79530505f1251ae3959 5b290130f9f9b0cb433e8b8c012695b3e3929dfd  4d5b9e9 -> 5b29013  feat(oauth): endpoints, discovery, consent page and /api/mcp OAuth int
+71f76c0c725ae8740726371f46c83d5ab547d875 2c2ae797bed6f444e6b901987a2d583e993d9c79  71f76c0 -> 2c2ae79  test+docs(oauth): end-to-end test with the real MCP client SDK; Claude
+0bc56ec9b9c3c1c2e094b7c812bb87d12a982a60 e277783f7301527175501ec4abfed7716c4611ba  0bc56ec -> e277783  fix(agent): reject unknown body fields, stable pagination, offset past
+cf2871ffa17bcc082367b8214014994f28353968 9541cebe74acd82250ae2e45e281e9a874c54e23  cf2871f -> 9541ceb  fix(doctors): replace Bangladesh BMDC field with Indian registration (
+14dd62177f3296a09830e19b13e5c936b3522749 db8d28cb5d66c4709b0b866095de6c7490ac96f7  14dd621 -> db8d28c  fix(agent): structured tool output, count in list_my_actions, cleaner 
+d0c051d8ff3f21d8b14efad33d55b48acbeb8409 5c8c6c90ce6fcbf47c6548106b5520a94eb31e8d  d0c051d -> 5c8c6c9  feat(admin): redesign /agent page (English, tabs, friendly labels, tes
+df31bb3f369c6b720c2e1fa1190bd06c4eb24014 f0a5fc2663eb87eec8bd1f33c13cf4ac95da8ad9  df31bb3 -> f0a5fc2  feat(agent): schemas for the 6 operations that only had a body_hint; f
+6d41c3fce6bb284593fbc1ab8a959d5e57fcdcfb 385ed785d11a52cca33069c853985ce4f90f68d2  6d41c3f -> 385ed78  docs(agent-mcp): clearer tool descriptions (dedupe, forbidden fields, 
+511621cff7f847b6600a7dbd33e7cfb9269ef890 a55ce1de09be02666f3823ea12d4404745115721  511621c -> a55ce1d  fix(admin): article/custom-page writes crashed on Vercel (jsdom ERR_RE
+b7f0df4d42323ddefe1b5ea1ef1497f782a964e6 82479b846fb055ebebd96f8d008a101b018336ca  b7f0df4 -> 82479b8  chore(database): regenerate types from the live schema (agent, OAuth, 
+0c89f628e700d65936464a0951fb7bbc895d64ec 6a941fcc3b498316e6594a326b2e7b0b0f5b4cef  0c89f62 -> 6a941fc  Add automated desktop and mobile screenshots for the user app (#26)
+b39711b5f44d46a13af07485ecfc7353fd4bfbe2 5a85930bdf4ced32d24ceacea09a127b8122c72a  b39711b -> 5a85930  ci(screenshots): publish captured images to the ci-screenshots branch 
+e06dcb99edd8189328d1cd102b36bbb660686290 930edbac718e16ed2f952a182d77d24d4604d600  e06dcb9 -> 930edba  fix(web): location/specialty SEO pages returned HTTP 500 (cookie clien
+6744fca99de5386584eaafa4f1e1509cfe4d35c8 c98d43e090a3c4c6a0f9cee849cddd9cc632a46c  6744fca -> c98d43e  feat(screenshots): explicit controls, validation, capture matrix, repo
+b8be4c2023fbb27fd5ee1a536a7b0bdeec71a711 ae95bfe2f825b1d6078b2208d8d1e503631de92b  b8be4c2 -> ae95bfe  feat(screenshots): configured interaction-state captures (read-only) (
+38346914f4c2147b794eebd1b90bc9c2c406dee4 247886ccbabe5fef250d85719952d9d3a337e4a3  3834691 -> 247886c  fix(screenshots): reliable scroll reset; full-page shots without float
+c5f487061c0be7694b9ec5ce4817abf8dec9a607 c43d4d5c064132efe006e2612e857d8e47a18689  c5f4870 -> c43d4d5  fix(web): image fallbacks, doctor initials, curated category icons, re
+2f36a54a93e31d87fa43523015c1b1ed938d7a2a 10aaff5205c8066ff850c8d4e23303fe35beb0de  2f36a54 -> 10aaff5  fix(web): plurals, privacy page styling, directions fallback, filter f
+7643c657bddead323c43441bbc25b601ea665340 303df3b492e8df0a5a08311526c70e454700c4b1  7643c65 -> 303df3b  docs: AI collaboration protocol (Claude lead, ChatGPT auditor), issue 
+165924b376de760c8493374fec3cdde10a17b2ae e4a583f340ff5104208f481cc87e9f49b0d5d193  165924b -> e4a583f  fix(web): exchange Google OAuth code via /auth/callback so a session i
+b94c3bd0892e68d5601b29e9ce54bb2c98d98062 5b595a98f8b756afbb32b90439c0a17c6ac084a4  b94c3bd -> 5b595a9  fix(agent): stable pending cursor, detectable audit failure; document 
+de38896cc5c7a6687bd9879e25c378edf0724dd5 43c9e4d0b037ec876a9b16c6da1b9752a26b1d77  de38896 -> 43c9e4d  feat(admin): 90-day retention for ended OAuth connections; client id +
+a512bde571a8344fe415cea021db10e888dd4204 543d5f74a5c719e5e30edeb2b74a3aa5ce1adfdc  a512bde -> 543d5f7  fix(admin): keep renamed token name within 80-char DB limit (#64) (#65
+7b8e6b4508be3b2d816f9e320540f2f2a751b168 131645c6e18f1c424d6ed422fc7a4db8d180ddd4  7b8e6b4 -> 131645c  chore(screenshots): resolve dynamic route templates with real preview 
+8859ca78abbc46b65ead8b1a132ec72c0dc45afb 1767ea391f898f621e7e42ff9ec46ef7705d35e6  8859ca7 -> 1767ea3  feat(web): lighter first-run — no forced redirect for deep links, no
+248bfe5721794c2d2285773568992f1dcf76f6a2 2736fb9a7bf3d7b14512c51f22e8516e9fb7d4b9  248bfe5 -> 2736fb9  feat(web): account entry in the home top bar (Sign in pill / avatar) (
+08a8abab71f08ece87dd1f5505c61d95fe1c13dc 210ad47483ade63b54d2d77b655a26f72ca689b0  08a8aba -> 210ad47  fix(web): no false 'sign-in did not complete' after Google; sign out f
+5a2060994bd906915ecdabc46672d208be9587de ed354f8fdb52a06c1e105ab7f0b4a728379a980d  5a20609 -> ed354f8  feat(web): redesign sign-in, OTP, account home and profile screens (#7
+3bb682c466fd7eb8cefa6760304b32996bb89a45 887ba5b2d782eba49b93311902ffb810694018d2  3bb682c -> 887ba5b  feat(web): show Google name and photo; no false OAuth error flash on l
+a5b4cc43db58424c1374ea85b70273608cd897e3 918519a4b059626bc77bd967baf7d6e59ddb14d1  a5b4cc4 -> 918519a  feat(web): home care-desk hero, cleaner quick actions/stats/blood CTA,
