@@ -1,68 +1,54 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useT } from '@vytanexa/i18n/client';
 import { createClient } from '@/lib/supabase/client';
-import { Notice } from '@/components/auth/ui';
-import { photoErrorOf, squareWebp } from '@/lib/image-resize';
+import { BTN_PRIMARY, FIELD, Notice } from '@/components/auth/ui';
 import type { EditErrorKey } from '@/lib/doctor-edit';
 import { editErrorKey } from '@/lib/doctor-edit';
 import type { PhotoSubmission } from '@/lib/queries/doctor-edit';
 
 type Props = { doctorId: string; photoUrl: string | null; name: string; latest: PhotoSubmission | null };
 
-/** Profile photo: upload to the private bucket, register it, wait for admin approval. */
-export function PhotoUploader({ doctorId, photoUrl, name, latest }: Props) {
+/**
+ * Profile photo (Spark-free mode): accepts an external HTTPS image URL
+ * and submits it for admin approval without Firebase Storage uploads.
+ * TODO(storage): Restore file upload via Firebase Storage when upgraded to Blaze plan.
+ */
+export function PhotoUploader({ photoUrl, name, latest }: Props) {
   const t = useT('doctorPortal');
   const router = useRouter();
-  const input = useRef<HTMLInputElement>(null);
+  const [urlInput, setUrlInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
-  const [pendingUrl, setPendingUrl] = useState<string | null>(null);
 
   const pending = latest?.status === 'pending' ? latest : null;
   const rejected = latest?.status === 'rejected' ? latest : null;
+  const pendingUrl = pending?.storage_path && /^https:\/\//i.test(pending.storage_path) ? pending.storage_path : null;
 
-  useEffect(() => {
-    if (!pending) {
-      setPendingUrl(null);
+  const onSubmitUrl = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = urlInput.trim();
+    if (!/^https:\/\/.+/i.test(trimmed)) {
+      setErrorText(t('photo.errors.notImage'));
       return;
     }
-    let live = true;
-    createClient()
-      .storage.from('doctor-photo-submissions')
-      .createSignedUrl(pending.storage_path, 3600)
-      .then(({ data }) => {
-        if (live) setPendingUrl(data?.signedUrl ?? null);
-      });
-    return () => {
-      live = false;
-    };
-  }, [pending]);
-
-  const onPick = async (file: File | undefined) => {
-    if (!file) return;
     setBusy(true);
     setErrorText(null);
     try {
-      const blob = await squareWebp(file);
       const supabase = createClient();
-      const path = `${doctorId}/${crypto.randomUUID()}.webp`;
-      const up = await supabase.storage.from('doctor-photo-submissions').upload(path, blob, { contentType: 'image/webp', upsert: false });
-      if (up.error) throw new Error('upload');
-      const { error } = await supabase.rpc('doctor_submit_photo', { p_path: path });
+      const { error } = await supabase.rpc('doctor_submit_photo', { p_path: trimmed });
       if (error) {
         setErrorText(t(photoRpcKey(editErrorKey(error.message), error.message)));
         return;
       }
+      setUrlInput('');
       router.refresh();
-    } catch (e) {
-      const known = photoErrorOf(e);
-      setErrorText(known ? t(`photo.errors.${known}`) : t('photo.errors.upload'));
+    } catch {
+      setErrorText(t('photo.errors.upload'));
     } finally {
       setBusy(false);
-      if (input.current) input.current.value = '';
     }
   };
 
@@ -99,13 +85,19 @@ export function PhotoUploader({ doctorId, photoUrl, name, latest }: Props) {
         </div>
       )}
 
-      <input ref={input} type="file" accept="image/*" className="sr-only" id="doctor-photo" onChange={(e) => onPick(e.target.files?.[0])} />
-      <label
-        htmlFor="doctor-photo"
-        className={`mt-3 flex h-12 w-full cursor-pointer items-center justify-center rounded-lg border border-neutral-300 bg-white text-[15px] font-semibold text-neutral-800 active:bg-neutral-50 ${busy ? 'pointer-events-none opacity-40' : ''}`}
-      >
-        {busy ? t('photo.uploading') : pending ? t('photo.replace') : photoUrl ? t('photo.change') : t('photo.add')}
-      </label>
+      <form onSubmit={onSubmitUrl} className="mt-3 flex flex-col gap-2">
+        <input
+          type="url"
+          value={urlInput}
+          onChange={(e) => setUrlInput(e.target.value)}
+          placeholder="https://example.com/doctor-photo.jpg"
+          className={FIELD}
+          disabled={busy}
+        />
+        <button type="submit" disabled={busy || !urlInput.trim()} className={BTN_PRIMARY}>
+          {busy ? t('photo.uploading') : pending ? t('photo.replace') : photoUrl ? t('photo.change') : t('photo.add')}
+        </button>
+      </form>
     </section>
   );
 }

@@ -103,10 +103,16 @@ export function matchesSymptomSearch(row: { title_translations: unknown; slug: s
  * another host would be a broken image (or a render error) on the public page.
  */
 export const COVER_HOST_HINT =
-  '*.supabase.co (Storage public), i.ibb.co, images.unsplash.com, picsum.photos, placehold.co, via.placeholder.com, *.placeholder.com';
+  'i.ibb.co, images.unsplash.com, picsum.photos, placehold.co, via.placeholder.com, *.placeholder.com, firebasestorage.googleapis.com';
 
-const EXACT_HOSTS = new Set(['i.ibb.co', 'images.unsplash.com', 'picsum.photos', 'placehold.co', 'via.placeholder.com']);
-const SUPABASE_PATH = '/storage/v1/object/public/';
+const EXACT_HOSTS = new Set([
+  'i.ibb.co',
+  'images.unsplash.com',
+  'picsum.photos',
+  'placehold.co',
+  'via.placeholder.com',
+  'firebasestorage.googleapis.com',
+]);
 
 function matchesWildcardHost(host: string, suffix: string): boolean {
   // "*.suffix" = exactly one label in front of the suffix (same as Next's `*`).
@@ -128,11 +134,6 @@ export function coverImageProblem(raw: string): string | null {
   if (url.protocol !== 'https:') return 'কভার ছবির URL অবশ্যই https:// দিয়ে শুরু হতে হবে';
   const host = url.hostname.toLowerCase();
   if (EXACT_HOSTS.has(host) || matchesWildcardHost(host, 'placeholder.com')) return null;
-  if (matchesWildcardHost(host, 'supabase.co')) {
-    return url.pathname.startsWith(SUPABASE_PATH)
-      ? null
-      : 'Supabase ছবির লিংক /storage/v1/object/public/ দিয়ে শুরু হতে হবে';
-  }
   return `এই হোস্টের ছবি সাইটে দেখানো যাবে না। অনুমোদিত: ${COVER_HOST_HINT}`;
 }
 

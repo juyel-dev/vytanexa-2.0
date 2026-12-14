@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { getFirebaseServerUser } from '@/lib/auth-server';
+import { FIREBASE_SESSION_COOKIE } from '@vytanexa/firebase/server';
 import { getT } from '@vytanexa/i18n/server';
 
 /**
@@ -19,15 +21,13 @@ import { getT } from '@vytanexa/i18n/server';
  */
 export async function POST() {
   const t = await getT('validation');
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getFirebaseServerUser();
 
   if (!user) {
     return NextResponse.json({ error: t('generic.notSignedIn') }, { status: 401 });
   }
 
+  const supabase = createClient();
   const { data: status, error } = await supabase.rpc('delete_my_account');
 
   if (error || status !== 'ok') {
@@ -37,8 +37,13 @@ export async function POST() {
     return NextResponse.json({ error: t('account.deleteFailed') }, { status: status === 'admin_account' ? 403 : 500 });
   }
 
-  // The auth user is already gone; this only clears the session cookies, so
-  // a failure here (session not found) is expected and ignored.
-  await supabase.auth.signOut().catch(() => {});
-  return NextResponse.json({ success: true });
+  const response = NextResponse.json({ success: true });
+  response.cookies.set(FIREBASE_SESSION_COOKIE, '', {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+    maxAge: 0,
+  });
+  return response;
 }

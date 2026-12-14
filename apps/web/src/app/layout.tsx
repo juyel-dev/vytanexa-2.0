@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Hind_Siliguri, Noto_Sans_Bengali, Plus_Jakarta_Sans } from 'next/font/google';
 import { getMessages } from 'next-intl/server';
 import { PwaProvider } from '@/components/pwa/PwaProvider';
+import { FirebaseProvider } from '@/components/firebase/FirebaseProvider';
 import { GuidePromptProvider } from '@/components/guide/GuidePromptProvider';
 import { I18nProvider } from '@vytanexa/i18n/client';
 import './globals.css';
@@ -133,12 +134,14 @@ export default async function RootLayout({
             match this same 480px column independently; see BottomNav.tsx
             and EmergencyFAB.tsx.
           */}
-          <GuidePromptProvider>
-            <div className="mx-auto min-h-dvh w-full max-w-[480px] bg-white lg:border-x lg:border-neutral-200 lg:shadow-sm">
-              {children}
-            </div>
-            <PwaProvider />
-          </GuidePromptProvider>
+          <FirebaseProvider>
+            <GuidePromptProvider>
+              <div className="mx-auto min-h-dvh w-full max-w-[480px] bg-white lg:border-x lg:border-neutral-200 lg:shadow-sm">
+                {children}
+              </div>
+              <PwaProvider />
+            </GuidePromptProvider>
+          </FirebaseProvider>
         </I18nProvider>
       </body>
     </html>

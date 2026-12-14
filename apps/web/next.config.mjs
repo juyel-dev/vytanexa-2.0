@@ -31,15 +31,15 @@ const withSerwist = withSerwistInit({
 // strict everything-else first (see docs/security/CSP_PLAN.md). frame-ancestors is enforced separately below.
 const CSP_REPORT_ONLY = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  "script-src 'self' 'unsafe-inline' https://apis.google.com https://www.gstatic.com",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com",
   "worker-src 'self'",
   "manifest-src 'self'",
   "media-src 'self'",
-  "frame-src 'none'",
+  "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -55,6 +55,7 @@ const SECURITY_HEADERS = [
 const nextConfig = {
   output: 'standalone',
   reactStrictMode: true,
+  transpilePackages: ['@vytanexa/firebase'],
   images: {
     // Crawler found placeholder ads (via.placeholder.com) caused _next/image 500s + 13s timeouts.
     // For dummy/seed data we still allow external placeholder hosts, but set unoptimized to avoid

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { getFirebaseServerUser } from '@/lib/auth-server';
 import { getT } from '@vytanexa/i18n/server';
 
 /**
@@ -21,10 +22,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: t('generic.incompleteData') }, { status: 400 });
   }
 
+  const user = await getFirebaseServerUser();
   const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
 
   if (!user) {
     return NextResponse.json({ error: tCommon('signIn'), requiresSignIn: true }, { status: 401 });
@@ -59,12 +58,10 @@ export async function POST(request: NextRequest) {
  * special-case "not signed in" as an error state.
  */
 export async function GET() {
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
+  const user = await getFirebaseServerUser();
   if (!user) return NextResponse.json({ favorites: [] });
+
+  const supabase = createClient();
 
   const { data, error } = await supabase
     .from('user_favorites')

@@ -5,6 +5,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useT } from '@vytanexa/i18n/client';
 import { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
+import { signOut as firebaseSignOut } from 'firebase/auth';
+import { auth as firebaseAuth } from '@vytanexa/firebase';
 import { NAV_GROUPS } from '@/lib/nav-config';
 import type { AppRole } from '@/lib/supabase/auth-verify';
 
@@ -51,6 +53,7 @@ export function AdminSidebar({
   // Sign-out goes through a POST Route Handler — a plain client-side
   // fetch so no navigation/frame interop is needed from the sidebar.
   const handleSignOut = async () => {
+    await firebaseSignOut(firebaseAuth).catch(() => {});
     await fetch('/api/admin/sign-out', { method: 'POST' }).catch(() => {});
     router.push('/login');
     router.refresh();

@@ -2,7 +2,7 @@
   "name": "vytanexa",
   "private": true,
   "version": "0.1.0",
-  "description": "Vytanexa \u2014 nationwide healthcare discovery & coordination platform. Monorepo: user app, admin panel, shared packages.",
+  "description": "Vytanexa — nationwide healthcare discovery & coordination platform. Monorepo: user app, admin panel, shared packages.",
   "workspaces": [
     "apps/*",
     "packages/*"
@@ -29,5 +29,12 @@
   },
   "engines": {
     "node": ">=18.18.0"
+  },
+  "dependencies": {
+    "firebase": "^13.4.0"
+  },
+  "devDependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "eslint": "^10.16.0"
   }
 }

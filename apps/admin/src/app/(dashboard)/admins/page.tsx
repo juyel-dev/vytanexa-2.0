@@ -5,7 +5,7 @@ import { AdminsManager } from '@/components/admins/AdminsManager';
 export const dynamic = 'force-dynamic';
 
 /**
- * Admin Users — super_admin only. Lists admin_users + auth emails, allows create/edit/suspend.
+ * Admin Users — super_admin only. Lists admin_users from Firestore, allows create/edit/suspend.
  */
 export default async function AdminsPage() {
   await requireRole('super_admin');
@@ -13,20 +13,22 @@ export default async function AdminsPage() {
 
   const { data: admins } = await supabase
     .from('admin_users')
-    .select('id, name, role, permissions, is_active, last_login_at, created_at')
+    .select('id, name, email, role, permissions, is_active, last_login_at, created_at')
     .order('created_at');
 
-  // fetch emails via auth admin API
-  const { data: authUsers } = await supabase.auth.admin.listUsers();
-  const emailMap = new Map<string, string>();
-  for (const u of authUsers?.users ?? []) {
-    emailMap.set(u.id, u.email ?? '');
-  }
+  const ids = (admins ?? []).map((a) => (a as { id: string }).id).filter(Boolean);
+  const { data: users } = ids.length
+    ? await supabase.from('users').select('id, email').in('id', ids)
+    : { data: [] as { id: string; email: string | null }[] };
+  const emailMap = new Map((users ?? []).filter((u) => u.email).map((u) => [u.id, u.email!]));
 
-  const enriched = (admins ?? []).map((a) => ({
-    ...(a as object),
-    email: emailMap.get((a as { id: string }).id) ?? '—',
-  }));
+  const enriched = (admins ?? []).map((a) => {
+    const row = a as { id: string; email?: string | null };
+    return {
+      ...(a as object),
+      email: row.email || emailMap.get(row.id) || '—',
+    };
+  });
 
   return (
     <div className="flex flex-col gap-4">

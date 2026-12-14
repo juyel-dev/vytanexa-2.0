@@ -1,24 +1,13 @@
-/**
- * Admin Session Resolution — ADMIN-PANEL-SPEC.md § A02 "Authentication
- * Flow" + "Role & Permission Matrix" + § "Practical Starting Point".
- *
- * Auth model (distinct from the user-app's phone-OTP flow): Supabase
- * Auth email/password. Session is checked against the `admin_users`
- * table — a user is only an operator if they have a row with
- * `is_active = true`, or redirect to `/login` with "অ্যাক্সেস নেই".
- *
- * Defense in depth (matching the RLS philosophy from DATABASE-SCHEMA.md):
- * (1) sidebar hides items the role can't access — UX-level;
- * (2) every server-side mutation route independently re-checks the role
- * via `requireRole(role)` — never trusts the client to have hidden a
- * button correctly. `admin_users.permissions` JSONB lets super_admin
- * grant a one-off override without inventing a new role.
- */
 import 'server-only';
-import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import type { Database } from '@vytanexa/database';
+import { collection, doc, getDoc, getDocs, limit, query, where } from 'firebase/firestore';
+import { db } from '@vytanexa/firebase';
+import {
+  ADMIN_SESSION_COOKIE,
+  verifyFirebaseIdToken,
+  type VerifiedFirebaseToken,
+} from '@vytanexa/firebase/server';
 import { currentAgentExecution } from '@/lib/agent-context';
 
 export const APP_ROLES = ['super_admin', 'admin', 'moderator', 'editor'] as const;
@@ -32,76 +21,118 @@ export type AdminSession = {
   isActive: true;
 };
 
-function createSessionClient() {
-  return createServerClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookies().getAll();
-        },
-        setAll(cookiesToSet) {
-          try {
-            cookiesToSet.forEach(({ name, value, options }) =>
-              cookies().set(name, value, options)
-            );
-          } catch {
-            // Called from a Server Component (getAdminSession in the
-            // dashboard layout) — cookies() can't be written during RSC
-            // render. Harmless here: a token refresh triggered by
-            // auth.getUser() simply won't persist on THAT pass; the
-            // admin middleware/route handlers handle it where a real
-            // response object exists.
-          }
-        },
-      },
-    }
-  );
+function isAppRole(value: unknown): value is AppRole {
+  return typeof value === 'string' && (APP_ROLES as readonly string[]).includes(value);
 }
 
 /**
- * Returns the current admin session, or null if the request has no valid
- * Supabase auth session OR the authenticated user has no active
- * `admin_users` row. Safe to call from Server Components — one DB
- * round-trip beyond the session check.
+ * Resolves admin role/permissions from a verified Firebase ID token:
+ * 1) Firebase Auth custom claims (`role` or `admin: true`)
+ * 2) Firestore `admin_users/{uid}` or `admin_users` matched by verified Google email
+ * 3) `ADMIN_BOOTSTRAP_EMAIL` env var match (for initial super_admin setup)
  */
+export async function resolveAdminFromToken(
+  verified: VerifiedFirebaseToken
+): Promise<AdminSession | null> {
+  if (!verified.emailVerified) return null;
+
+  // 1. Custom claims (primary Firebase RBAC mechanism)
+  if (verified.claims.admin === true || isAppRole(verified.role)) {
+    const role: AppRole = isAppRole(verified.role) ? verified.role : 'admin';
+    return {
+      id: verified.uid,
+      name: verified.name ?? verified.email ?? 'Admin',
+      role,
+      permissions:
+        typeof verified.claims.permissions === 'object' && verified.claims.permissions !== null
+          ? (verified.claims.permissions as Record<string, unknown>)
+          : {},
+      isActive: true,
+    };
+  }
+
+  // 2. Firestore `admin_users/{uid}` or email-invited operator doc
+  try {
+    const snap = await getDoc(doc(db, 'admin_users', verified.uid));
+    if (snap.exists()) {
+      const data = snap.data() as {
+        name?: string;
+        role?: string;
+        permissions?: Record<string, unknown>;
+        is_active?: boolean;
+      };
+      if (data.is_active === true && isAppRole(data.role)) {
+        return {
+          id: verified.uid,
+          name: data.name ?? verified.name ?? verified.email ?? 'Admin',
+          role: data.role,
+          permissions: data.permissions ?? {},
+          isActive: true,
+        };
+      }
+      return null;
+    }
+
+    if (verified.email) {
+      const emailSnap = await getDocs(
+        query(
+          collection(db, 'admin_users'),
+          where('email', '==', verified.email.toLowerCase()),
+          limit(1)
+        )
+      );
+      if (!emailSnap.empty) {
+        const docSnap = emailSnap.docs[0]!;
+        const data = docSnap.data() as {
+          name?: string;
+          role?: string;
+          permissions?: Record<string, unknown>;
+          is_active?: boolean;
+        };
+        if (data.is_active === true && isAppRole(data.role)) {
+          return {
+            id: docSnap.id,
+            name: data.name ?? verified.name ?? verified.email ?? 'Admin',
+            role: data.role,
+            permissions: data.permissions ?? {},
+            isActive: true,
+          };
+        }
+        return null;
+      }
+    }
+  } catch {
+    // Firestore rule or uninitialized doc — fall through to bootstrap check.
+  }
+
+  // 3. Optional bootstrap super_admin email via env var (never hardcoded)
+  const bootstrapEmail = process.env.ADMIN_BOOTSTRAP_EMAIL?.trim().toLowerCase();
+  if (bootstrapEmail && verified.email?.toLowerCase() === bootstrapEmail) {
+    return {
+      id: verified.uid,
+      name: verified.name ?? verified.email ?? 'Super Admin',
+      role: 'super_admin',
+      permissions: { all_access: true },
+      isActive: true,
+    };
+  }
+
+  return null;
+}
+
 export async function getAdminSession(): Promise<AdminSession | null> {
-  // An approved agent action runs under the delegated human session (see
-  // agent-context.ts). Only the executor can enter this scope.
   const delegated = currentAgentExecution();
   if (delegated) return delegated.session;
 
-  const supabase = createSessionClient();
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
+  const token = cookies().get(ADMIN_SESSION_COOKIE)?.value;
+  if (!token) return null;
 
-  if (userError || !user) return null;
+  const verified = await verifyFirebaseIdToken(token);
+  if (!verified) return null;
 
-  const { data, error } = await supabase
-    .from('admin_users')
-    .select('id, name, role, permissions, is_active')
-    .eq('id', user.id)
-    .eq('is_active', true)
-    .single();
-
-  if (error || !data || !data.is_active) return null;
-
-  return {
-    id: data.id,
-    name: data.name,
-    role: data.role as AppRole,
-    permissions: (data.permissions ?? {}) as Record<string, unknown>,
-    isActive: true,
-  };
+  return resolveAdminFromToken(verified);
 }
 
-/**
- * Auth boundary — call from the dashboard layout. Redirects to /login
- * if there is no admin session.
- */
 export async function requireAdmin(): Promise<AdminSession> {
   const session = await getAdminSession();
   if (!session) {
@@ -110,24 +141,6 @@ export async function requireAdmin(): Promise<AdminSession> {
   return session;
 }
 
-/**
- * Role gate — call from a Server Component or Route Handler that a
- * specific role must pass. Redirects to /login?error=access_denied if
- * the session exists but the role lacks permission. The check reads
- * `admin_users.permissions` JSONB so super_admin can grant a one-off
- * override (e.g. "this specific admin CAN also touch god-mode") without
- * inventing a new role (A02).
- *
- * Hierarchy (admin > moderator > editor): a higher role passes a lower
- * role's gate (e.g. an admin passes `requireRole('moderator')`), so
- * future per-route downgrades (moderation queue → 'moderator', draft
- * content → 'editor') work correctly. Existing call sites all require
- * 'admin'/'super_admin', so this changes no current access — it only
- * makes the gate correct for the moderator/editor roles that
- * `APP_ROLES` advertises. Fine-grained capabilities (verify/publish/
- * god-mode) live in `nav-config.ts` `ROLE_DEFAULTS`/`roleAllows()` for
- * UI-level checks; route gates stay role-level by design.
- */
 const ROLE_RANK: Record<AppRole, number> = {
   editor: 0,
   moderator: 1,
@@ -150,22 +163,6 @@ export async function requireRole(required: AppRole): Promise<AdminSession> {
   return session;
 }
 
-/**
- * BLOOD-SERVICE-PLAN.md / deep-dive finding: `requireRole()` calls
- * `redirect()` on failure, which is correct for Server Components but
- * wrong inside a Route Handler answering a PATCH/DELETE/POST — Next.js
- * turns that into a redirect the browser's `fetch()` follows
- * automatically, landing on `/login` (a 200 GET), so `res.ok` reads
- * true and the caller shows a false "success" toast even though the
- * mutation never ran. Only mattered while every admin account was
- * `super_admin` (no gate to fail); becomes a real, silent-failure bug
- * the moment a `moderator`/`editor` account exists — exactly what the
- * blood-donor moderation workflow needs. This variant returns a proper
- * 401/403 JSON response instead, so the client's `!res.ok` check
- * actually fires. Scoped to the blood-donor/blood-inventory routes for
- * now; the other ~58 `requireRole()` call sites are Server
- * Components/pages, where the redirect behavior is correct as-is.
- */
 export async function requireRoleApi(
   required: AppRole
 ): Promise<{ session: AdminSession } | { error: Response }> {
@@ -182,32 +179,11 @@ export async function requireRoleApi(
       : { error: Response.json({ error: 'এই কাজের অনুমতি নেই' }, { status: 403 }) };
   }
 
-  const supabase = createSessionClient();
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-  if (userError || !user) {
+  const session = await getAdminSession();
+  if (!session) {
     return { error: Response.json({ error: 'লগইন প্রয়োজন' }, { status: 401 }) };
   }
 
-  const { data, error } = await supabase
-    .from('admin_users')
-    .select('id, name, role, permissions, is_active')
-    .eq('id', user.id)
-    .eq('is_active', true)
-    .single();
-  if (error || !data || !data.is_active) {
-    return { error: Response.json({ error: 'লগইন প্রয়োজন' }, { status: 401 }) };
-  }
-
-  const session: AdminSession = {
-    id: data.id,
-    name: data.name,
-    role: data.role as AppRole,
-    permissions: (data.permissions ?? {}) as Record<string, unknown>,
-    isActive: true,
-  };
   if (session.role === 'super_admin') return { session };
 
   const hasRole = ROLE_RANK[session.role] >= ROLE_RANK[required];

@@ -1,14 +1,11 @@
 import 'server-only';
-import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import type { Database } from '@vytanexa/database';
 import { createServiceRoleClient } from '@/lib/supabase/service-role';
 import { requireRoleApi } from '@/lib/supabase/auth-verify';
 import { writeAudit } from '@/lib/audit';
 import {
-  buildChamberPhotoPath,
-  CHAMBER_PHOTO_BUCKET,
-  chamberPhotoProblem,
+  chamberPhotoUrlProblem,
   isSeedPhotoPath,
   isUuid,
   seedPhotoUrl,
@@ -16,10 +13,10 @@ import {
 
 type PhotoRow = Database['public']['Tables']['chamber_photos']['Row'];
 
-function withUrl(supabase: ReturnType<typeof createServiceRoleClient>, row: PhotoRow) {
+function withUrl(row: PhotoRow) {
   if (isSeedPhotoPath(row.storage_path)) return { ...row, url: seedPhotoUrl(row.storage_path) };
-  const { data } = supabase.storage.from(CHAMBER_PHOTO_BUCKET).getPublicUrl(row.storage_path);
-  return { ...row, url: data.publicUrl };
+  // TODO(storage): Resolve Firebase Storage path when upgraded to Blaze plan.
+  return { ...row, url: row.storage_path };
 }
 
 /** GET /api/admin/chamber-photos?chamber_id=<uuid> — photos of one chamber. Gate: admin. */
@@ -39,27 +36,31 @@ export async function GET(request: Request) {
     console.error('chamber_photos read failed', error.message);
     return NextResponse.json({ error: 'ছবি লোড করা যায়নি' }, { status: 500 });
   }
-  return NextResponse.json({ photos: (data ?? []).map((r) => withUrl(supabase, r)) });
+  return NextResponse.json({ photos: (data ?? []).map((r) => withUrl(r)) });
 }
 
 /**
- * POST /api/admin/chamber-photos — multipart: chamber_id, kind, file (WebP, ≤ 300 KB). A chamber holds
- * one photo per kind: uploading the same kind again replaces it. Gate: admin. Audited.
+ * POST /api/admin/chamber-photos — JSON { chamber_id, kind, image_url }.
+ * Spark-plan mode stores external HTTPS image URLs without Cloud Storage uploads.
+ * TODO(storage): Restore WebP Storage upload when upgraded to Firebase Blaze plan.
  */
 export async function POST(request: Request) {
   const guard = await requireRoleApi('admin');
   if ('error' in guard) return guard.error;
 
-  const form = await request.formData().catch(() => null);
-  if (!form) return NextResponse.json({ error: 'অবৈধ অনুরোধ' }, { status: 400 });
-  const chamberId = form.get('chamber_id');
-  const kind = form.get('kind');
-  const file = form.get('file');
-  if (!isUuid(chamberId)) return NextResponse.json({ error: 'চেম্বার আইডি সঠিক নয়' }, { status: 400 });
-  if (!(file instanceof File)) return NextResponse.json({ error: 'ছবি পাওয়া যায়নি' }, { status: 400 });
+  const body = (await request.json().catch(() => null)) as {
+    chamber_id?: unknown;
+    kind?: unknown;
+    image_url?: unknown;
+  } | null;
+  if (!body) return NextResponse.json({ error: 'অবৈধ অনুরোধ' }, { status: 400 });
 
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const problem = chamberPhotoProblem({ kind, size: bytes.length, head: bytes.subarray(0, 12) });
+  const chamberId = body.chamber_id;
+  const kind = body.kind;
+  const imageUrl = typeof body.image_url === 'string' ? body.image_url.trim() : '';
+
+  if (!isUuid(chamberId)) return NextResponse.json({ error: 'চেম্বার আইডি সঠিক নয়' }, { status: 400 });
+  const problem = chamberPhotoUrlProblem({ kind, imageUrl });
   if (problem) return NextResponse.json({ error: problem }, { status: 400 });
 
   const supabase = createServiceRoleClient();
@@ -78,35 +79,18 @@ export async function POST(request: Request) {
     .eq('kind', kind as string)
     .maybeSingle();
 
-  const path = buildChamberPhotoPath(chamber.doctor_id, chamber.id, randomUUID());
-  const { error: uploadError } = await supabase.storage
-    .from(CHAMBER_PHOTO_BUCKET)
-    .upload(path, bytes, { contentType: 'image/webp', cacheControl: '31536000', upsert: false });
-  if (uploadError) {
-    console.error('chamber photo upload failed', uploadError.message);
-    return NextResponse.json({ error: 'ছবি আপলোড করা যায়নি' }, { status: 500 });
-  }
-
   const write = existing
-    ? await supabase.from('chamber_photos').update({ storage_path: path }).eq('id', existing.id).select().single()
-    : await supabase.from('chamber_photos').insert({ chamber_id: chamberId, kind: kind as string, storage_path: path }).select().single();
+    ? await supabase.from('chamber_photos').update({ storage_path: imageUrl }).eq('id', existing.id).select().single()
+    : await supabase.from('chamber_photos').insert({ chamber_id: chamberId, kind: kind as string, storage_path: imageUrl }).select().single();
 
   if (write.error || !write.data) {
-    await supabase.storage.from(CHAMBER_PHOTO_BUCKET).remove([path]);
-    if (write.error?.code === '23505') {
-      return NextResponse.json({ error: 'এই ধরনের ছবি এইমাত্র যোগ হয়েছে, আবার চেষ্টা করুন' }, { status: 409 });
-    }
     console.error('chamber_photos write failed', write.error?.message);
     return NextResponse.json({ error: 'ছবি সংরক্ষণ করা যায়নি' }, { status: 500 });
-  }
-
-  if (existing && !isSeedPhotoPath(existing.storage_path)) {
-    await supabase.storage.from(CHAMBER_PHOTO_BUCKET).remove([existing.storage_path]);
   }
 
   await writeAudit(supabase, guard.session.id, existing ? 'update' : 'create', 'chamber_photo', write.data.id, {
     before: existing ?? undefined,
     after: write.data,
   });
-  return NextResponse.json({ photo: withUrl(supabase, write.data) }, { status: existing ? 200 : 201 });
+  return NextResponse.json({ photo: withUrl(write.data) }, { status: existing ? 200 : 201 });
 }

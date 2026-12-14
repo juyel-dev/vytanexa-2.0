@@ -36,13 +36,11 @@ export default async function DoctorReviewsPage({ searchParams }: { searchParams
     : { data: [] as { id: string; slug: string; name_translations: unknown; registration_unverified: boolean }[] };
   const doctorById = new Map((doctors ?? []).map((d) => [d.id, d]));
 
-  const emails = new Map<string, string>();
-  await Promise.all(
-    [...new Set((revisions ?? []).map((r) => r.actor_user_id).filter((v): v is string => !!v))].map(async (uid) => {
-      const { data } = await supabase.auth.admin.getUserById(uid);
-      if (data?.user?.email) emails.set(uid, data.user.email);
-    }),
-  );
+  const actorIds = [...new Set((revisions ?? []).map((r) => r.actor_user_id).filter((v): v is string => !!v))];
+  const { data: users } = actorIds.length
+    ? await supabase.from('users').select('id, email').in('id', actorIds)
+    : { data: [] as { id: string; email: string | null }[] };
+  const emails = new Map((users ?? []).filter((u) => u.email).map((u) => [u.id, u.email!]));
 
   const rows: ReviewRow[] = (revisions ?? []).map((r) => {
     const d = doctorById.get(r.doctor_id);

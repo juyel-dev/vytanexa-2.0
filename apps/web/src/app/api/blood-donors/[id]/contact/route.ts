@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
+import { getFirebaseServerUser } from '@/lib/auth-server';
 import { getClientIp } from '@/lib/get-client-ip';
 import { getT } from '@vytanexa/i18n/server';
 
@@ -35,18 +36,15 @@ export async function GET(
     );
   }
 
-  const supabase = createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const user = await getFirebaseServerUser();
 
-  if (authError || !user) {
+  if (!user) {
     return NextResponse.json(
       { error: t('bloodDonors.mustSignIn') },
       { status: 401, headers: privateHeaders }
     );
   }
+  const supabase = createClient();
 
   const ip = getClientIp(request);
   const { data: allowed, error: rateLimitError } = await supabase.rpc('check_rate_limit', {

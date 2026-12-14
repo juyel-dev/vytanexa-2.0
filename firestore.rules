@@ -1,0 +1,1867 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // =========================================================================
+    // PILLAR 1 & PHASE 4.1: Global Default-Deny Safety Net
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // PHASE 3: Hardened Global Helpers & Primitives
+    // =========================================================================
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCompositeId(id) {
+      return id is string && id.size() > 0 && id.size() <= 200 && id.matches('^[a-zA-Z0-9_:\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+
+    // Bootstrapped runtime admin (email_verified strictly required) OR active admin_users record.
+    // Never trusts client-provided custom claims alone.
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'hjuyel71@gmail.com' ||
+        (
+          exists(/databases/$(database)/documents/admin_users/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.is_active == true
+        )
+      );
+    }
+
+    function isDoctorOwner(doctorId) {
+      return isVerified() &&
+        isValidId(doctorId) &&
+        exists(/databases/$(database)/documents/doctor_accounts/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/doctor_accounts/$(request.auth.uid)).data.doctor_id == doctorId;
+    }
+
+    function hasValidStr(data, field, minLen, maxLen) {
+      return field in data && data[field] is string && data[field].size() >= minLen && data[field].size() <= maxLen;
+    }
+
+    function hasOptStr(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function hasOptBool(data, field) {
+      return !(field in data) || data[field] == null || data[field] is bool;
+    }
+
+    function hasOptNum(data, field) {
+      return !(field in data) || data[field] == null || (data[field] is number || data[field] is int);
+    }
+
+    function hasOptMap(data, field) {
+      return !(field in data) || data[field] == null || data[field] is map;
+    }
+
+    function hasOptStrList(data, field, maxItems) {
+      return !(field in data) || data[field] == null || (
+        data[field] is list &&
+        data[field].size() <= maxItems &&
+        (data[field].size() == 0 || data[field][0] is string)
+      );
+    }
+
+    function hasValidHttpsUrl(data, field) {
+      return hasValidStr(data, field, 8, 500) && data[field].matches('^https://.*');
+    }
+
+    function hasOptHttpsUrl(data, field) {
+      return !(field in data) || data[field] == null || data[field] == '' || (
+        data[field] is string &&
+        data[field].size() <= 500 &&
+        data[field].matches('^https://.*')
+      );
+    }
+
+    function createdAtImmutable() {
+      return !('created_at' in existing()) || incoming().created_at == existing().created_at;
+    }
+
+    // =========================================================================
+    // ENTITY VALIDATION BLUEPRINTS (PILLAR 2: Anti-Update-Gap Helpers)
+    // =========================================================================
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['id']) &&
+        data.keys().hasOnly([
+          'id', 'name', 'email', 'phone', 'preferred_language',
+          'default_location_id', 'is_guest_converted', 'notification_prefs',
+          'deleted_at', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        hasOptStr(data, 'name', 120) &&
+        hasOptStr(data, 'email', 254) &&
+        hasOptStr(data, 'phone', 20) &&
+        (!('preferred_language' in data) || data.preferred_language == null || data.preferred_language in ['bn', 'en', 'hi']) &&
+        hasOptStr(data, 'default_location_id', 128) &&
+        hasOptBool(data, 'is_guest_converted') &&
+        hasOptMap(data, 'notification_prefs') &&
+        hasOptStr(data, 'deleted_at', 40) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidUserFavorite(data) {
+      return data.keys().hasAll(['id', 'user_id', 'entity_type', 'entity_id']) &&
+        data.keys().hasOnly(['id', 'user_id', 'entity_type', 'entity_id', 'created_at', 'updated_at']) &&
+        isValidId(data.id) &&
+        isValidId(data.user_id) &&
+        data.user_id == request.auth.uid &&
+        data.entity_type in ['doctor', 'hospital'] &&
+        isValidId(data.entity_id) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidLocation(data) {
+      return data.keys().hasAll(['id', 'type', 'slug']) &&
+        data.keys().hasOnly([
+          'id', 'parent_id', 'type', 'slug', 'name_translations',
+          'latitude', 'longitude', 'is_active', 'display_order',
+          'deleted_at', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        hasOptStr(data, 'parent_id', 128) &&
+        data.type in ['state', 'district', 'sub_district', 'ward'] &&
+        hasValidStr(data, 'slug', 1, 160) &&
+        hasOptMap(data, 'name_translations') &&
+        hasOptNum(data, 'latitude') &&
+        hasOptNum(data, 'longitude') &&
+        hasOptBool(data, 'is_active') &&
+        hasOptNum(data, 'display_order') &&
+        hasOptStr(data, 'deleted_at', 40) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['id', 'slug']) &&
+        data.keys().hasOnly([
+          'id', 'slug', 'name_translations', 'description_translations',
+          'icon', 'icon_key', 'is_visible_home', 'search_keywords',
+          'is_active', 'display_order', 'deleted_at', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        hasValidStr(data, 'slug', 1, 160) &&
+        hasOptMap(data, 'name_translations') &&
+        hasOptMap(data, 'description_translations') &&
+        hasOptStr(data, 'icon', 80) &&
+        hasOptStr(data, 'icon_key', 80) &&
+        hasOptBool(data, 'is_visible_home') &&
+        hasOptStrList(data, 'search_keywords', 30) &&
+        hasOptBool(data, 'is_active') &&
+        hasOptNum(data, 'display_order') &&
+        hasOptStr(data, 'deleted_at', 40) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidDoctor(data) {
+      return data.keys().hasAll(['id', 'slug', 'verification_status']) &&
+        data.keys().hasOnly([
+          'id', 'slug', 'name_translations', 'bio_translations', 'qualification_translations',
+          'specialization_translations', 'photo_url', 'category_id', 'degree', 'expertise_tags',
+          'treats_conditions', 'languages', 'experience_years', 'whatsapp_number',
+          'registration_no', 'registration_council', 'verification_status',
+          'hidden_by_doctor', 'is_hidden', 'is_available', 'registration_unverified',
+          'is_featured', 'featured_priority', 'consultation_fee_min', 'consultation_fee_max',
+          'rating_avg', 'rating_count', 'view_count', 'search_aliases', 'search_tokens',
+          'deleted_at', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        hasValidStr(data, 'slug', 1, 180) &&
+        hasOptMap(data, 'name_translations') &&
+        hasOptMap(data, 'bio_translations') &&
+        hasOptMap(data, 'qualification_translations') &&
+        hasOptMap(data, 'specialization_translations') &&
+        hasOptHttpsUrl(data, 'photo_url') &&
+        hasOptStr(data, 'category_id', 128) &&
+        hasOptStrList(data, 'degree', 20) &&
+        hasOptStrList(data, 'expertise_tags', 30) &&
+        hasOptStrList(data, 'treats_conditions', 30) &&
+        hasOptStrList(data, 'languages', 20) &&
+        hasOptNum(data, 'experience_years') &&
+        hasOptStr(data, 'whatsapp_number', 20) &&
+        hasOptStr(data, 'registration_no', 80) &&
+        hasOptStr(data, 'registration_council', 120) &&
+        data.verification_status in ['pending', 'verified', 'rejected', 'suspended'] &&
+        hasOptBool(data, 'hidden_by_doctor') &&
+        hasOptBool(data, 'is_hidden') &&
+        hasOptBool(data, 'is_available') &&
+        hasOptBool(data, 'registration_unverified') &&
+        hasOptBool(data, 'is_featured') &&
+        hasOptNum(data, 'featured_priority') &&
+        hasOptNum(data, 'consultation_fee_min') &&
+        hasOptNum(data, 'consultation_fee_max') &&
+        hasOptNum(data, 'rating_avg') &&
+        hasOptNum(data, 'rating_count') &&
+        hasOptNum(data, 'view_count') &&
+        hasOptStrList(data, 'search_aliases', 30) &&
+        hasOptStrList(data, 'search_tokens', 40) &&
+        hasOptStr(data, 'deleted_at', 40) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidChamber(data) {
+      return data.keys().hasAll(['id', 'doctor_id', 'chamber_name', 'address_line']) &&
+        data.keys().hasOnly([
+          'id', 'doctor_id', 'chamber_name', 'address_line', 'location_id',
+          'phone', 'whatsapp_number', 'map_link', 'latitude', 'longitude',
+          'consultation_fee', 'schedule', 'display_order', 'is_primary', 'is_active',
+          'deleted_at', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.doctor_id) &&
+        hasValidStr(data, 'chamber_name', 1, 160) &&
+        hasValidStr(data, 'address_line', 1, 400) &&
+        hasOptStr(data, 'location_id', 128) &&
+        hasOptStr(data, 'phone', 20) &&
+        hasOptStr(data, 'whatsapp_number', 20) &&
+        hasOptStr(data, 'map_link', 500) &&
+        hasOptNum(data, 'latitude') &&
+        hasOptNum(data, 'longitude') &&
+        hasOptNum(data, 'consultation_fee') &&
+        hasOptNum(data, 'display_order') &&
+        (!('schedule' in data) || data.schedule == null || (data.schedule is list && data.schedule.size() <= 14)) &&
+        hasOptBool(data, 'is_primary') &&
+        hasOptBool(data, 'is_active') &&
+        hasOptStr(data, 'deleted_at', 40) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidChamberPhoto(data) {
+      return data.keys().hasAll(['id', 'chamber_id', 'kind', 'storage_path']) &&
+        data.keys().hasOnly(['id', 'chamber_id', 'kind', 'storage_path', 'created_at', 'updated_at']) &&
+        isValidId(data.id) &&
+        isValidId(data.chamber_id) &&
+        data.kind in ['signboard', 'entrance', 'inside'] &&
+        hasValidHttpsUrl(data, 'storage_path') &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidHospital(data) {
+      return data.keys().hasAll(['id', 'slug', 'verification_status']) &&
+        data.keys().hasOnly([
+          'id', 'slug', 'name_translations', 'description_translations', 'type',
+          'address_line', 'location_id', 'phone', 'whatsapp_number', 'emergency_phone',
+          'cover_image_url', 'gallery_images', 'map_link', 'latitude', 'longitude',
+          'has_emergency_dept', 'facility_tags', 'services', 'operating_hours',
+          'rating_avg', 'rating_count', 'view_count', 'featured_priority',
+          'is_featured', 'is_trending', 'verification_status', 'search_tokens',
+          'deleted_at', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        hasValidStr(data, 'slug', 1, 180) &&
+        hasOptMap(data, 'name_translations') &&
+        hasOptMap(data, 'description_translations') &&
+        hasOptStr(data, 'type', 40) &&
+        hasOptStr(data, 'address_line', 400) &&
+        hasOptStr(data, 'location_id', 128) &&
+        hasOptStr(data, 'phone', 20) &&
+        hasOptStr(data, 'whatsapp_number', 20) &&
+        hasOptStr(data, 'emergency_phone', 20) &&
+        hasOptHttpsUrl(data, 'cover_image_url') &&
+        hasOptStrList(data, 'gallery_images', 20) &&
+        hasOptStr(data, 'map_link', 500) &&
+        hasOptNum(data, 'latitude') &&
+        hasOptNum(data, 'longitude') &&
+        hasOptBool(data, 'has_emergency_dept') &&
+        hasOptStrList(data, 'facility_tags', 30) &&
+        hasOptStrList(data, 'services', 50) &&
+        hasOptMap(data, 'operating_hours') &&
+        hasOptNum(data, 'rating_avg') &&
+        hasOptNum(data, 'rating_count') &&
+        hasOptNum(data, 'view_count') &&
+        hasOptNum(data, 'featured_priority') &&
+        hasOptBool(data, 'is_featured') &&
+        hasOptBool(data, 'is_trending') &&
+        data.verification_status in ['pending', 'verified', 'rejected', 'suspended'] &&
+        hasOptStrList(data, 'search_tokens', 40) &&
+        hasOptStr(data, 'deleted_at', 40) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidDoctorHospitalLink(data) {
+      return data.keys().hasAll(['id', 'doctor_id', 'hospital_id']) &&
+        data.keys().hasOnly(['id', 'doctor_id', 'hospital_id', 'role', 'display_order', 'deleted_at', 'created_at', 'updated_at']) &&
+        isValidId(data.id) &&
+        isValidId(data.doctor_id) &&
+        isValidId(data.hospital_id) &&
+        hasOptStr(data, 'role', 120) &&
+        hasOptNum(data, 'display_order') &&
+        hasOptStr(data, 'deleted_at', 40) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidDoctorAccount(data) {
+      return data.keys().hasAll(['id', 'user_id', 'doctor_id']) &&
+        data.keys().hasOnly(['id', 'user_id', 'doctor_id', 'source', 'consent_version', 'consented_at', 'created_at', 'updated_at']) &&
+        isValidId(data.id) &&
+        isValidId(data.user_id) &&
+        isValidId(data.doctor_id) &&
+        hasOptStr(data, 'source', 60) &&
+        hasOptStr(data, 'consent_version', 32) &&
+        hasOptStr(data, 'consented_at', 40) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidDoctorClaim(data) {
+      return data.keys().hasAll(['id', 'doctor_id', 'user_id', 'status']) &&
+        data.keys().hasOnly([
+          'id', 'doctor_id', 'user_id', 'registration_no_given', 'note',
+          'consent_version', 'status', 'decision_note', 'decided_by', 'decided_at',
+          'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.doctor_id) &&
+        isValidId(data.user_id) &&
+        hasOptStr(data, 'registration_no_given', 80) &&
+        hasOptStr(data, 'note', 500) &&
+        hasOptStr(data, 'consent_version', 32) &&
+        data.status in ['pending', 'approved', 'rejected', 'withdrawn'] &&
+        hasOptStr(data, 'decision_note', 500) &&
+        hasOptStr(data, 'decided_by', 128) &&
+        hasOptStr(data, 'decided_at', 40) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidDoctorPhotoSubmission(data) {
+      return data.keys().hasAll(['id', 'doctor_id', 'user_id', 'storage_path', 'status']) &&
+        data.keys().hasOnly([
+          'id', 'doctor_id', 'user_id', 'storage_path', 'status',
+          'decision_note', 'decided_by', 'decided_at', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.doctor_id) &&
+        isValidId(data.user_id) &&
+        hasValidHttpsUrl(data, 'storage_path') &&
+        data.status in ['pending', 'approved', 'rejected', 'replaced'] &&
+        hasOptStr(data, 'decision_note', 500) &&
+        hasOptStr(data, 'decided_by', 128) &&
+        hasOptStr(data, 'decided_at', 40) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidDoctorProfileRevision(data) {
+      return data.keys().hasAll(['id', 'doctor_id', 'changes', 'needs_review']) &&
+        data.keys().hasOnly([
+          'id', 'doctor_id', 'actor_user_id', 'kind', 'changes', 'needs_review',
+          'decision', 'reviewed_by', 'reviewed_at', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.doctor_id) &&
+        hasOptStr(data, 'actor_user_id', 128) &&
+        hasOptStr(data, 'kind', 60) &&
+        data.changes is map &&
+        data.needs_review is bool &&
+        hasOptStr(data, 'decision', 40) &&
+        hasOptStr(data, 'reviewed_by', 128) &&
+        hasOptStr(data, 'reviewed_at', 40) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidDoctorClaimInvite(data) {
+      return data.keys().hasAll(['id', 'doctor_id']) &&
+        data.keys().hasOnly([
+          'id', 'doctor_id', 'token', 'token_hash', 'created_by',
+          'expires_at', 'redeemed_by', 'redeemed_at', 'used_by', 'used_at',
+          'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.doctor_id) &&
+        hasOptStr(data, 'token', 128) &&
+        hasOptStr(data, 'token_hash', 256) &&
+        hasOptStr(data, 'created_by', 128) &&
+        hasOptStr(data, 'expires_at', 40) &&
+        hasOptStr(data, 'redeemed_by', 128) &&
+        hasOptStr(data, 'redeemed_at', 40) &&
+        hasOptStr(data, 'used_by', 128) &&
+        hasOptStr(data, 'used_at', 40) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidBloodDonor(data) {
+      return data.keys().hasAll(['id', 'user_id', 'name', 'blood_group', 'location_id', 'verification_status']) &&
+        data.keys().hasOnly([
+          'id', 'user_id', 'name', 'blood_group', 'location_id',
+          'verification_status', 'consent_contact', 'is_available',
+          'last_donated_at', 'deleted_at', 'created_at', 'updated_at'
+        ]) &&
+        !('phone' in data) &&
+        isValidId(data.id) &&
+        isValidId(data.user_id) &&
+        hasValidStr(data, 'name', 1, 120) &&
+        data.blood_group in ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] &&
+        isValidId(data.location_id) &&
+        data.verification_status in ['pending', 'verified', 'rejected', 'suspended'] &&
+        hasOptBool(data, 'consent_contact') &&
+        hasOptBool(data, 'is_available') &&
+        hasOptStr(data, 'last_donated_at', 40) &&
+        hasOptStr(data, 'deleted_at', 40) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidBloodDonorContact(data) {
+      return data.keys().hasAll(['id', 'user_id', 'phone', 'consent_contact', 'verification_status']) &&
+        data.keys().hasOnly([
+          'id', 'user_id', 'phone', 'consent_contact', 'verification_status',
+          'deleted_at', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.user_id) &&
+        data.phone is string && data.phone.size() == 10 && data.phone.matches('^[6-9][0-9]{9}$') &&
+        data.consent_contact is bool &&
+        data.verification_status in ['pending', 'verified', 'rejected', 'suspended'] &&
+        hasOptStr(data, 'deleted_at', 40) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidBloodBankInventory(data) {
+      return data.keys().hasAll(['id', 'hospital_id', 'blood_group']) &&
+        data.keys().hasOnly(['id', 'hospital_id', 'blood_group', 'stock_level', 'units_available', 'reported_at', 'created_at', 'updated_at']) &&
+        isValidId(data.id) &&
+        isValidId(data.hospital_id) &&
+        data.blood_group in ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] &&
+        hasOptStr(data, 'stock_level', 40) &&
+        hasOptNum(data, 'units_available') &&
+        hasOptStr(data, 'reported_at', 40) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll(['id', 'entity_type', 'entity_id', 'rating', 'status']) &&
+        data.keys().hasOnly([
+          'id', 'entity_type', 'entity_id', 'user_id', 'rating',
+          'comment', 'review_text', 'reviewer_name', 'reviewer_phone',
+          'admin_reply', 'moderated_by', 'moderated_at', 'status',
+          'deleted_at', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        data.entity_type in ['doctor', 'hospital'] &&
+        isValidId(data.entity_id) &&
+        hasOptStr(data, 'user_id', 128) &&
+        (data.rating is number || data.rating is int) && data.rating >= 1 && data.rating <= 5 &&
+        hasOptStr(data, 'comment', 1500) &&
+        hasOptStr(data, 'review_text', 1500) &&
+        hasOptStr(data, 'reviewer_name', 80) &&
+        hasOptStr(data, 'reviewer_phone', 20) &&
+        hasOptStr(data, 'admin_reply', 1000) &&
+        hasOptStr(data, 'moderated_by', 128) &&
+        hasOptStr(data, 'moderated_at', 40) &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        hasOptStr(data, 'deleted_at', 40) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidLead(data) {
+      return data.keys().hasAll(['id', 'patient_name', 'patient_phone', 'status']) &&
+        data.keys().hasOnly([
+          'id', 'user_id', 'entity_type', 'entity_id', 'doctor_id', 'chamber_id',
+          'patient_name', 'patient_phone', 'notes', 'message', 'preferred_date',
+          'preferred_time', 'source', 'contacted_at', 'status', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        hasOptStr(data, 'user_id', 128) &&
+        (!('entity_type' in data) || data.entity_type == null || data.entity_type in ['doctor', 'hospital']) &&
+        hasOptStr(data, 'entity_id', 128) &&
+        hasOptStr(data, 'doctor_id', 128) &&
+        hasOptStr(data, 'chamber_id', 128) &&
+        hasValidStr(data, 'patient_name', 1, 120) &&
+        hasValidStr(data, 'patient_phone', 8, 20) &&
+        hasOptStr(data, 'notes', 1000) &&
+        hasOptStr(data, 'message', 1000) &&
+        hasOptStr(data, 'preferred_date', 40) &&
+        hasOptStr(data, 'preferred_time', 60) &&
+        hasOptStr(data, 'source', 60) &&
+        hasOptStr(data, 'contacted_at', 40) &&
+        data.status in ['new', 'contacted', 'completed', 'cancelled', 'closed', 'spam'] &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidQuestion(data) {
+      return data.keys().hasAll(['id', 'title', 'status']) &&
+        data.keys().hasOnly([
+          'id', 'user_id', 'title', 'body', 'category_id', 'author_name', 'author_phone',
+          'is_anonymous', 'status', 'upvote_count', 'answer_count',
+          'deleted_at', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        hasOptStr(data, 'user_id', 128) &&
+        hasValidStr(data, 'title', 5, 240) &&
+        hasOptStr(data, 'body', 3000) &&
+        hasOptStr(data, 'category_id', 128) &&
+        hasOptStr(data, 'author_name', 80) &&
+        hasOptStr(data, 'author_phone', 20) &&
+        hasOptBool(data, 'is_anonymous') &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        hasOptNum(data, 'upvote_count') &&
+        hasOptNum(data, 'answer_count') &&
+        hasOptStr(data, 'deleted_at', 40) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidAnswer(data) {
+      return data.keys().hasAll(['id', 'question_id', 'body', 'status']) &&
+        data.keys().hasOnly([
+          'id', 'question_id', 'user_id', 'doctor_id', 'body', 'author_name',
+          'is_verified_doctor', 'status', 'deleted_at', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.question_id) &&
+        hasOptStr(data, 'user_id', 128) &&
+        hasOptStr(data, 'doctor_id', 128) &&
+        hasValidStr(data, 'body', 2, 4000) &&
+        hasOptStr(data, 'author_name', 80) &&
+        hasOptBool(data, 'is_verified_doctor') &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        hasOptStr(data, 'deleted_at', 40) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidPoll(data) {
+      return data.keys().hasAll(['id']) &&
+        data.keys().hasOnly([
+          'id', 'question', 'title_translations', 'status', 'is_active',
+          'total_votes', 'poll_options', 'starts_at', 'ends_at', 'expires_at',
+          'created_by', 'deleted_at', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        hasOptStr(data, 'question', 300) &&
+        hasOptMap(data, 'title_translations') &&
+        (!('status' in data) || data.status == null || data.status in ['draft', 'active', 'closed']) &&
+        hasOptBool(data, 'is_active') &&
+        hasOptNum(data, 'total_votes') &&
+        (!('poll_options' in data) || data.poll_options == null || (data.poll_options is list && data.poll_options.size() <= 12)) &&
+        hasOptStr(data, 'starts_at', 40) &&
+        hasOptStr(data, 'ends_at', 40) &&
+        hasOptStr(data, 'expires_at', 40) &&
+        hasOptStr(data, 'created_by', 128) &&
+        hasOptStr(data, 'deleted_at', 40) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidPollOption(data) {
+      return data.keys().hasAll(['id', 'poll_id']) &&
+        data.keys().hasOnly([
+          'id', 'poll_id', 'option_text', 'label_translations',
+          'vote_count', 'display_order', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.poll_id) &&
+        hasOptStr(data, 'option_text', 200) &&
+        hasOptMap(data, 'label_translations') &&
+        hasOptNum(data, 'vote_count') &&
+        hasOptNum(data, 'display_order') &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidArticle(data) {
+      return data.keys().hasAll(['id', 'slug']) &&
+        data.keys().hasOnly([
+          'id', 'slug', 'title_translations', 'summary_translations', 'body_translations',
+          'body_html', 'cover_image_url', 'category_id', 'category', 'author_doctor_id',
+          'author_name', 'tags', 'meta_title', 'meta_description', 'read_time_minutes',
+          'view_count', 'is_published', 'status', 'search_tokens', 'published_at',
+          'deleted_at', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        hasValidStr(data, 'slug', 1, 180) &&
+        hasOptMap(data, 'title_translations') &&
+        hasOptMap(data, 'summary_translations') &&
+        hasOptMap(data, 'body_translations') &&
+        hasOptStr(data, 'body_html', 100000) &&
+        hasOptHttpsUrl(data, 'cover_image_url') &&
+        hasOptStr(data, 'category_id', 128) &&
+        hasOptStr(data, 'category', 80) &&
+        hasOptStr(data, 'author_doctor_id', 128) &&
+        hasOptStr(data, 'author_name', 120) &&
+        hasOptStrList(data, 'tags', 20) &&
+        hasOptStr(data, 'meta_title', 200) &&
+        hasOptStr(data, 'meta_description', 500) &&
+        hasOptNum(data, 'read_time_minutes') &&
+        hasOptNum(data, 'view_count') &&
+        hasOptBool(data, 'is_published') &&
+        (!('status' in data) || data.status == null || data.status in ['draft', 'published', 'archived']) &&
+        hasOptStrList(data, 'search_tokens', 40) &&
+        hasOptStr(data, 'published_at', 40) &&
+        hasOptStr(data, 'deleted_at', 40) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidSymptom(data) {
+      return data.keys().hasAll(['id', 'slug']) &&
+        data.keys().hasOnly([
+          'id', 'slug', 'title_translations', 'description_translations',
+          'common_causes_translations', 'when_to_see_doctor_translations',
+          'cover_image_url', 'display_order', 'is_active', 'is_emergency',
+          'search_tokens', 'deleted_at', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        hasValidStr(data, 'slug', 1, 180) &&
+        hasOptMap(data, 'title_translations') &&
+        hasOptMap(data, 'description_translations') &&
+        hasOptMap(data, 'common_causes_translations') &&
+        hasOptMap(data, 'when_to_see_doctor_translations') &&
+        hasOptHttpsUrl(data, 'cover_image_url') &&
+        hasOptNum(data, 'display_order') &&
+        hasOptBool(data, 'is_active') &&
+        hasOptBool(data, 'is_emergency') &&
+        hasOptStrList(data, 'search_tokens', 40) &&
+        hasOptStr(data, 'deleted_at', 40) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidSymptomCategory(data) {
+      return data.keys().hasAll(['id', 'symptom_id', 'category_id']) &&
+        data.keys().hasOnly(['id', 'symptom_id', 'category_id', 'display_order', 'created_at', 'updated_at']) &&
+        isValidId(data.id) &&
+        isValidId(data.symptom_id) &&
+        isValidId(data.category_id) &&
+        hasOptNum(data, 'display_order') &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidTestCatalog(data) {
+      return data.keys().hasAll(['id', 'canonical_key']) &&
+        data.keys().hasOnly([
+          'id', 'canonical_key', 'category', 'name_translations', 'aliases',
+          'display_order', 'is_active', 'is_popular', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        hasValidStr(data, 'canonical_key', 1, 128) &&
+        hasOptStr(data, 'category', 80) &&
+        hasOptMap(data, 'name_translations') &&
+        hasOptStrList(data, 'aliases', 30) &&
+        hasOptNum(data, 'display_order') &&
+        hasOptBool(data, 'is_active') &&
+        hasOptBool(data, 'is_popular') &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidAmbulanceService(data) {
+      return data.keys().hasAll(['id']) &&
+        data.keys().hasOnly([
+          'id', 'name', 'name_translations', 'location_id', 'hospital_id',
+          'phone', 'whatsapp_number', 'coverage_radius_km', 'per_km_rate',
+          'vehicle_count', 'is_24x7', 'is_icu_equipped', 'is_active',
+          'verification_status', 'deleted_at', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        hasOptStr(data, 'name', 160) &&
+        hasOptMap(data, 'name_translations') &&
+        hasOptStr(data, 'location_id', 128) &&
+        hasOptStr(data, 'hospital_id', 128) &&
+        hasOptStr(data, 'phone', 20) &&
+        hasOptStr(data, 'whatsapp_number', 20) &&
+        hasOptNum(data, 'coverage_radius_km') &&
+        hasOptNum(data, 'per_km_rate') &&
+        hasOptNum(data, 'vehicle_count') &&
+        hasOptBool(data, 'is_24x7') &&
+        hasOptBool(data, 'is_icu_equipped') &&
+        hasOptBool(data, 'is_active') &&
+        (!('verification_status' in data) || data.verification_status == null || data.verification_status in ['pending', 'verified', 'rejected', 'suspended']) &&
+        hasOptStr(data, 'deleted_at', 40) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['id', 'type']) &&
+        data.keys().hasOnly([
+          'id', 'type', 'title', 'body', 'target_url', 'target_user_id',
+          'show_as_banner', 'is_active', 'is_draft', 'publish_at', 'expires_at',
+          'push_dispatched_at', 'push_result', 'push_retry_at',
+          'created_by', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        data.type in ['general', 'emergency', 'personal'] &&
+        hasOptStr(data, 'title', 200) &&
+        hasOptStr(data, 'body', 2000) &&
+        hasOptStr(data, 'target_url', 500) &&
+        hasOptStr(data, 'target_user_id', 128) &&
+        hasOptBool(data, 'show_as_banner') &&
+        hasOptBool(data, 'is_active') &&
+        hasOptBool(data, 'is_draft') &&
+        hasOptStr(data, 'publish_at', 40) &&
+        hasOptStr(data, 'expires_at', 40) &&
+        hasOptStr(data, 'push_dispatched_at', 40) &&
+        hasOptMap(data, 'push_result') &&
+        hasOptStr(data, 'push_retry_at', 40) &&
+        hasOptStr(data, 'created_by', 128) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidNotificationRead(data) {
+      return data.keys().hasAll(['id', 'user_id', 'notification_id']) &&
+        data.keys().hasOnly(['id', 'user_id', 'notification_id', 'read_at', 'created_at', 'updated_at']) &&
+        isValidId(data.id) &&
+        isValidId(data.user_id) &&
+        data.user_id == request.auth.uid &&
+        isValidId(data.notification_id) &&
+        hasOptStr(data, 'read_at', 40) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidPushSubscription(data) {
+      return data.keys().hasAll(['id', 'endpoint']) &&
+        data.keys().hasOnly([
+          'id', 'user_id', 'endpoint', 'fcm_token', 'p256dh', 'auth',
+          'topics', 'locale', 'failed_count', 'last_seen_at', 'user_agent',
+          'created_at', 'updated_at'
+        ]) &&
+        isValidCompositeId(data.id) &&
+        hasOptStr(data, 'user_id', 128) &&
+        hasValidStr(data, 'endpoint', 8, 500) &&
+        hasOptStr(data, 'fcm_token', 500) &&
+        hasOptStr(data, 'p256dh', 300) &&
+        hasOptStr(data, 'auth', 200) &&
+        hasOptStrList(data, 'topics', 10) &&
+        (!('locale' in data) || data.locale == null || data.locale in ['bn', 'en', 'hi']) &&
+        hasOptNum(data, 'failed_count') &&
+        hasOptStr(data, 'last_seen_at', 40) &&
+        hasOptStr(data, 'user_agent', 300) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidPushDelivery(data) {
+      return data.keys().hasAll(['id', 'notification_id', 'status']) &&
+        data.keys().hasOnly([
+          'id', 'notification_id', 'subscription_id', 'status',
+          'attempts', 'error', 'created_at', 'updated_at'
+        ]) &&
+        isValidCompositeId(data.id) &&
+        isValidId(data.notification_id) &&
+        hasOptStr(data, 'subscription_id', 200) &&
+        data.status in ['sent', 'failed', 'skipped', 'removed'] &&
+        hasOptNum(data, 'attempts') &&
+        hasOptStr(data, 'error', 500) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidDataReport(data) {
+      return data.keys().hasAll(['id', 'entity_type', 'entity_id', 'status']) &&
+        data.keys().hasOnly([
+          'id', 'user_id', 'entity_type', 'entity_id', 'issue_type',
+          'reason', 'detail', 'description', 'status', 'admin_note',
+          'resolved_by', 'resolved_at', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        hasOptStr(data, 'user_id', 128) &&
+        hasValidStr(data, 'entity_type', 1, 60) &&
+        isValidId(data.entity_id) &&
+        hasOptStr(data, 'issue_type', 80) &&
+        hasOptStr(data, 'reason', 120) &&
+        hasOptStr(data, 'detail', 2000) &&
+        hasOptStr(data, 'description', 2000) &&
+        data.status in ['pending', 'resolved', 'dismissed'] &&
+        hasOptStr(data, 'admin_note', 500) &&
+        hasOptStr(data, 'resolved_by', 128) &&
+        hasOptStr(data, 'resolved_at', 40) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidAnalyticsEvent(data) {
+      return data.keys().hasAll(['id', 'event_type']) &&
+        data.keys().hasOnly([
+          'id', 'event_type', 'entity_type', 'entity_id', 'location_id',
+          'device_type', 'user_id', 'session_id', 'metadata', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        hasValidStr(data, 'event_type', 1, 80) &&
+        hasOptStr(data, 'entity_type', 60) &&
+        hasOptStr(data, 'entity_id', 128) &&
+        hasOptStr(data, 'location_id', 128) &&
+        hasOptStr(data, 'device_type', 40) &&
+        hasOptStr(data, 'user_id', 128) &&
+        hasOptStr(data, 'session_id', 128) &&
+        hasOptMap(data, 'metadata') &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidAppSetting(data) {
+      return data.keys().hasAll(['id']) &&
+        data.keys().hasOnly([
+          'id', 'key', 'app_name', 'contact_email', 'contact_phone',
+          'contact_whatsapp', 'default_locale', 'favicon_url', 'logo_url',
+          'features', 'footer_links', 'homepage_settings', 'seo_defaults',
+          'social_links', 'supported_locales', 'theme_colors',
+          'updated_by', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        hasOptStr(data, 'key', 128) &&
+        hasOptStr(data, 'app_name', 120) &&
+        hasOptStr(data, 'contact_email', 254) &&
+        hasOptStr(data, 'contact_phone', 20) &&
+        hasOptStr(data, 'contact_whatsapp', 20) &&
+        hasOptStr(data, 'default_locale', 10) &&
+        hasOptStr(data, 'favicon_url', 500) &&
+        hasOptStr(data, 'logo_url', 500) &&
+        hasOptMap(data, 'features') &&
+        hasOptMap(data, 'footer_links') &&
+        hasOptMap(data, 'homepage_settings') &&
+        hasOptMap(data, 'seo_defaults') &&
+        hasOptMap(data, 'social_links') &&
+        hasOptStrList(data, 'supported_locales', 10) &&
+        hasOptMap(data, 'theme_colors') &&
+        hasOptStr(data, 'updated_by', 128) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidCustomPage(data) {
+      return data.keys().hasAll(['id', 'slug']) &&
+        data.keys().hasOnly([
+          'id', 'slug', 'title', 'blocks', 'is_published', 'show_in_menu',
+          'menu_icon', 'menu_order', 'meta_title', 'meta_description', 'og_image',
+          'created_by', 'deleted_at', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        hasValidStr(data, 'slug', 1, 180) &&
+        hasOptStr(data, 'title', 200) &&
+        (!('blocks' in data) || data.blocks == null || (data.blocks is list && data.blocks.size() <= 50)) &&
+        hasOptBool(data, 'is_published') &&
+        hasOptBool(data, 'show_in_menu') &&
+        hasOptStr(data, 'menu_icon', 60) &&
+        hasOptNum(data, 'menu_order') &&
+        hasOptStr(data, 'meta_title', 200) &&
+        hasOptStr(data, 'meta_description', 500) &&
+        hasOptStr(data, 'og_image', 500) &&
+        hasOptStr(data, 'created_by', 128) &&
+        hasOptStr(data, 'deleted_at', 40) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidAd(data) {
+      return data.keys().hasAll(['id']) &&
+        data.keys().hasOnly([
+          'id', 'sponsor_name', 'placement', 'image_url', 'target_url',
+          'start_date', 'end_date', 'display_order', 'is_active',
+          'deleted_at', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        hasOptStr(data, 'sponsor_name', 160) &&
+        (!('placement' in data) || data.placement == null || data.placement in ['homepage_banner', 'native_feed']) &&
+        hasOptHttpsUrl(data, 'image_url') &&
+        hasOptStr(data, 'target_url', 500) &&
+        hasOptStr(data, 'start_date', 40) &&
+        hasOptStr(data, 'end_date', 40) &&
+        hasOptNum(data, 'display_order') &&
+        hasOptBool(data, 'is_active') &&
+        hasOptStr(data, 'deleted_at', 40) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['id', 'name', 'role', 'is_active']) &&
+        data.keys().hasOnly(['id', 'name', 'email', 'role', 'permissions', 'is_active', 'last_login_at', 'created_at', 'updated_at']) &&
+        isValidId(data.id) &&
+        hasValidStr(data, 'name', 1, 120) &&
+        hasOptStr(data, 'email', 254) &&
+        data.role in ['super_admin', 'admin', 'moderator', 'editor'] &&
+        hasOptMap(data, 'permissions') &&
+        data.is_active is bool &&
+        hasOptStr(data, 'last_login_at', 40) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidSubscriptionPlan(data) {
+      return data.keys().hasAll(['id']) &&
+        data.keys().hasOnly([
+          'id', 'slug', 'tier', 'name_translations', 'benefits', 'applies_to',
+          'price_monthly', 'price_yearly', 'is_active', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        hasOptStr(data, 'slug', 80) &&
+        hasOptStr(data, 'tier', 40) &&
+        hasOptMap(data, 'name_translations') &&
+        hasOptMap(data, 'benefits') &&
+        hasOptStrList(data, 'applies_to', 10) &&
+        hasOptNum(data, 'price_monthly') &&
+        hasOptNum(data, 'price_yearly') &&
+        hasOptBool(data, 'is_active') &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidSubscription(data) {
+      return data.keys().hasAll(['id', 'entity_type', 'entity_id']) &&
+        data.keys().hasOnly([
+          'id', 'entity_type', 'entity_id', 'plan_id', 'status',
+          'auto_renew', 'payment_ref', 'started_at', 'expires_at',
+          'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        data.entity_type in ['doctor', 'hospital'] &&
+        isValidId(data.entity_id) &&
+        hasOptStr(data, 'plan_id', 128) &&
+        hasOptStr(data, 'status', 40) &&
+        hasOptBool(data, 'auto_renew') &&
+        hasOptStr(data, 'payment_ref', 160) &&
+        hasOptStr(data, 'started_at', 40) &&
+        hasOptStr(data, 'expires_at', 40) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidPublicEntityTier(data) {
+      return data.keys().hasAll(['id', 'entity_type', 'entity_id']) &&
+        data.keys().hasOnly(['id', 'entity_type', 'entity_id', 'tier', 'created_at', 'updated_at']) &&
+        isValidId(data.id) &&
+        data.entity_type in ['doctor', 'hospital'] &&
+        isValidId(data.entity_id) &&
+        hasOptStr(data, 'tier', 40) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    function isValidInternalDoc(data) {
+      return data.keys().size() <= 30 &&
+        (!('id' in data) || data.id is string && data.id.size() <= 200) &&
+        hasOptStr(data, 'created_at', 40) &&
+        hasOptStr(data, 'updated_at', 40);
+    }
+
+    // =========================================================================
+    // 1-2. USERS & USER FAVORITES (PII ISOLATED)
+    // =========================================================================
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().id == userId;
+      allow update: if isValidId(userId) &&
+        isVerified() &&
+        isValidUserProfile(incoming()) && (
+          isAdmin() || (
+            isOwner(userId) &&
+            incoming().id == existing().id &&
+            createdAtImmutable() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'email', 'phone', 'preferred_language',
+              'default_location_id', 'is_guest_converted', 'notification_prefs',
+              'deleted_at', 'updated_at'
+            ])
+          )
+        );
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    match /user_favorites/{favoriteId} {
+      allow get: if isValidId(favoriteId) && (isOwner(existing().user_id) || isAdmin());
+      allow list: if isVerified() && (existing().user_id == request.auth.uid || isAdmin());
+      allow create: if isValidId(favoriteId) &&
+        isVerified() &&
+        isValidUserFavorite(incoming()) &&
+        incoming().id == favoriteId &&
+        incoming().user_id == request.auth.uid;
+      allow update: if false;
+      allow delete: if isValidId(favoriteId) && (isOwner(existing().user_id) || isAdmin());
+    }
+
+    // =========================================================================
+    // 3-9. PUBLIC HEALTHCARE DIRECTORY & CATALOGS
+    // =========================================================================
+    match /locations/{locationId} {
+      allow get: if isValidId(locationId) && (
+        (existing().is_active != false && existing().deleted_at == null) || isAdmin()
+      );
+      allow list: if (existing().is_active != false && existing().deleted_at == null) || isAdmin();
+      allow create: if isValidId(locationId) && isAdmin() && isValidLocation(incoming());
+      allow update: if isValidId(locationId) && isAdmin() && isValidLocation(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'parent_id', 'type', 'slug', 'name_translations', 'latitude', 'longitude',
+          'is_active', 'display_order', 'deleted_at', 'updated_at'
+        ]);
+      allow delete: if isValidId(locationId) && isAdmin();
+    }
+
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId) && (existing().is_active != false || isAdmin());
+      allow list: if existing().is_active != false || isAdmin();
+      allow create: if isValidId(categoryId) && isAdmin() && isValidCategory(incoming());
+      allow update: if isValidId(categoryId) && isAdmin() && isValidCategory(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug', 'name_translations', 'description_translations', 'icon', 'icon_key',
+          'is_visible_home', 'search_keywords', 'is_active', 'display_order', 'deleted_at', 'updated_at'
+        ]);
+      allow delete: if isValidId(categoryId) && isAdmin();
+    }
+
+    match /doctors/{doctorId} {
+      allow get: if isValidId(doctorId) && (
+        (existing().verification_status == 'verified' && existing().deleted_at == null && existing().is_hidden != true) ||
+        isDoctorOwner(doctorId) ||
+        isAdmin()
+      );
+      allow list: if (
+        (existing().verification_status == 'verified' && existing().deleted_at == null) ||
+        isAdmin()
+      );
+      allow create: if isValidId(doctorId) && isAdmin() && isValidDoctor(incoming()) && incoming().id == doctorId;
+      allow update: if isValidId(doctorId) && isVerified() && isValidDoctor(incoming()) && (
+        isAdmin() ||
+        (
+          isDoctorOwner(doctorId) &&
+          incoming().id == existing().id &&
+          incoming().slug == existing().slug &&
+          incoming().verification_status == existing().verification_status &&
+          createdAtImmutable() &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name_translations', 'bio_translations', 'qualification_translations',
+            'specialization_translations', 'category_id', 'degree', 'expertise_tags',
+            'treats_conditions', 'languages', 'experience_years', 'whatsapp_number',
+            'registration_no', 'registration_council', 'registration_unverified',
+            'hidden_by_doctor', 'is_hidden', 'is_available', 'search_aliases', 'search_tokens', 'updated_at'
+          ])
+        )
+      );
+      allow delete: if isValidId(doctorId) && isAdmin();
+    }
+
+    match /chambers/{chamberId} {
+      allow get: if isValidId(chamberId) && (
+        existing().deleted_at == null || isDoctorOwner(existing().doctor_id) || isAdmin()
+      );
+      allow list: if existing().deleted_at == null || isAdmin();
+      allow create: if isValidId(chamberId) &&
+        isVerified() &&
+        isValidChamber(incoming()) &&
+        exists(/databases/$(database)/documents/doctors/$(incoming().doctor_id)) &&
+        (isAdmin() || isDoctorOwner(incoming().doctor_id));
+      allow update: if isValidId(chamberId) && isVerified() && isValidChamber(incoming()) && (
+        isAdmin() ||
+        (
+          isDoctorOwner(existing().doctor_id) &&
+          incoming().doctor_id == existing().doctor_id &&
+          createdAtImmutable() &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'chamber_name', 'address_line', 'location_id', 'phone', 'whatsapp_number',
+            'map_link', 'latitude', 'longitude', 'consultation_fee', 'schedule',
+            'display_order', 'is_primary', 'is_active', 'deleted_at', 'updated_at'
+          ])
+        )
+      );
+      allow delete: if isValidId(chamberId) && (isAdmin() || isDoctorOwner(existing().doctor_id));
+    }
+
+    match /chamber_photos/{photoId} {
+      allow get: if isValidId(photoId);
+      allow list: if existing().chamber_id is string;
+      allow create: if isValidId(photoId) &&
+        isVerified() &&
+        isValidChamberPhoto(incoming()) &&
+        exists(/databases/$(database)/documents/chambers/$(incoming().chamber_id)) &&
+        (isAdmin() || isDoctorOwner(get(/databases/$(database)/documents/chambers/$(incoming().chamber_id)).data.doctor_id));
+      allow update: if isValidId(photoId) && isAdmin() && isValidChamberPhoto(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['kind', 'storage_path', 'updated_at']);
+      allow delete: if isValidId(photoId) && (
+        isAdmin() ||
+        (
+          exists(/databases/$(database)/documents/chambers/$(existing().chamber_id)) &&
+          isDoctorOwner(get(/databases/$(database)/documents/chambers/$(existing().chamber_id)).data.doctor_id)
+        )
+      );
+    }
+
+    match /hospitals/{hospitalId} {
+      allow get: if isValidId(hospitalId) && (
+        (existing().verification_status == 'verified' && existing().deleted_at == null) || isAdmin()
+      );
+      allow list: if (existing().verification_status == 'verified' && existing().deleted_at == null) || isAdmin();
+      allow create: if isValidId(hospitalId) && isAdmin() && isValidHospital(incoming()) && incoming().id == hospitalId;
+      allow update: if isValidId(hospitalId) && isAdmin() && isValidHospital(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug', 'name_translations', 'description_translations', 'type', 'address_line',
+          'location_id', 'phone', 'whatsapp_number', 'emergency_phone', 'cover_image_url',
+          'gallery_images', 'map_link', 'latitude', 'longitude', 'has_emergency_dept',
+          'facility_tags', 'services', 'operating_hours', 'featured_priority',
+          'is_featured', 'is_trending', 'verification_status', 'search_tokens', 'deleted_at', 'updated_at'
+        ]);
+      allow delete: if isValidId(hospitalId) && isAdmin();
+    }
+
+    match /doctor_hospital_links/{linkId} {
+      allow get: if isValidId(linkId);
+      allow list: if existing().doctor_id is string && existing().hospital_id is string;
+      allow create: if isValidId(linkId) && isAdmin() && isValidDoctorHospitalLink(incoming());
+      allow update: if isValidId(linkId) && isAdmin() && isValidDoctorHospitalLink(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['role', 'display_order', 'deleted_at', 'updated_at']);
+      allow delete: if isValidId(linkId) && isAdmin();
+    }
+
+    // =========================================================================
+    // 10-14. DOCTOR PORTAL & VERIFICATION WORKFLOWS
+    // =========================================================================
+    match /doctor_accounts/{accountId} {
+      allow get: if isValidId(accountId) && (isOwner(accountId) || isOwner(existing().user_id) || isAdmin());
+      allow list: if isAdmin() || (isVerified() && existing().user_id == request.auth.uid);
+      allow create: if isValidId(accountId) && isAdmin() && isValidDoctorAccount(incoming());
+      allow update: if isValidId(accountId) && isAdmin() && isValidDoctorAccount(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['doctor_id', 'source', 'consent_version', 'consented_at', 'updated_at']);
+      allow delete: if isValidId(accountId) && isAdmin();
+    }
+
+    match /doctor_claims/{claimId} {
+      allow get: if isValidId(claimId) && (isOwner(existing().user_id) || isAdmin());
+      allow list: if isAdmin() || (isVerified() && existing().user_id == request.auth.uid);
+      allow create: if isValidId(claimId) &&
+        isVerified() &&
+        isValidDoctorClaim(incoming()) &&
+        incoming().id == claimId &&
+        incoming().user_id == request.auth.uid &&
+        incoming().status == 'pending' &&
+        exists(/databases/$(database)/documents/doctors/$(incoming().doctor_id));
+      allow update: if isValidId(claimId) && isVerified() && isValidDoctorClaim(incoming()) && (
+        isAdmin() ||
+        (
+          isOwner(existing().user_id) &&
+          existing().status == 'pending' &&
+          incoming().status == 'withdrawn' &&
+          incoming().user_id == existing().user_id &&
+          incoming().doctor_id == existing().doctor_id &&
+          createdAtImmutable() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updated_at'])
+        )
+      );
+      allow delete: if isValidId(claimId) && isAdmin();
+    }
+
+    match /doctor_photo_submissions/{subId} {
+      allow get: if isValidId(subId) && (isOwner(existing().user_id) || isDoctorOwner(existing().doctor_id) || isAdmin());
+      allow list: if isAdmin() || (isVerified() && existing().user_id == request.auth.uid);
+      allow create: if isValidId(subId) &&
+        isVerified() &&
+        isValidDoctorPhotoSubmission(incoming()) &&
+        incoming().id == subId &&
+        incoming().user_id == request.auth.uid &&
+        incoming().status == 'pending' &&
+        isDoctorOwner(incoming().doctor_id);
+      allow update: if isValidId(subId) && isAdmin() && isValidDoctorPhotoSubmission(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'decision_note', 'decided_by', 'decided_at', 'updated_at']);
+      allow delete: if isValidId(subId) && isAdmin();
+    }
+
+    match /doctor_profile_revisions/{revId} {
+      allow get: if isValidId(revId) && (isDoctorOwner(existing().doctor_id) || isAdmin());
+      allow list: if isAdmin() || (isVerified() && existing().actor_user_id == request.auth.uid);
+      allow create: if isValidId(revId) &&
+        isVerified() &&
+        isValidDoctorProfileRevision(incoming()) &&
+        incoming().id == revId &&
+        incoming().actor_user_id == request.auth.uid &&
+        incoming().needs_review == true &&
+        isDoctorOwner(incoming().doctor_id);
+      allow update: if isValidId(revId) && isAdmin() && isValidDoctorProfileRevision(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['decision', 'reviewed_by', 'reviewed_at', 'needs_review', 'updated_at']);
+      allow delete: if isValidId(revId) && isAdmin();
+    }
+
+    match /doctor_claim_invites/{inviteId} {
+      allow get: if isValidId(inviteId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(inviteId) && isAdmin() && isValidDoctorClaimInvite(incoming());
+      allow update: if isValidId(inviteId) && isAdmin() && isValidDoctorClaimInvite(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['redeemed_by', 'redeemed_at', 'used_by', 'used_at', 'updated_at']);
+      allow delete: if isValidId(inviteId) && isAdmin();
+    }
+
+    // =========================================================================
+    // 15-17. BLOOD SERVICE (DPDP SPLIT COLLECTION + ATOMICITY GUARANTEE)
+    // =========================================================================
+    match /blood_donors/{donorId} {
+      allow get: if isValidId(donorId) && (
+        (existing().verification_status == 'verified' && existing().deleted_at == null) ||
+        isOwner(existing().user_id) ||
+        isAdmin()
+      );
+      allow list: if (existing().verification_status == 'verified' && existing().deleted_at == null) || isAdmin();
+      allow create: if isValidId(donorId) &&
+        isVerified() &&
+        isValidBloodDonor(incoming()) &&
+        incoming().id == donorId &&
+        incoming().user_id == request.auth.uid &&
+        incoming().consent_contact == true &&
+        existsAfter(/databases/$(database)/documents/blood_donor_contacts/$(donorId));
+      allow update: if isValidId(donorId) && isVerified() && isValidBloodDonor(incoming()) && (
+        isAdmin() || (
+          isOwner(existing().user_id) &&
+          incoming().id == existing().id &&
+          incoming().user_id == existing().user_id &&
+          createdAtImmutable() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['is_available', 'last_donated_at', 'location_id', 'deleted_at', 'updated_at'])
+        )
+      );
+      allow delete: if isValidId(donorId) && (isOwner(existing().user_id) || isAdmin());
+    }
+
+    // Isolated PII collection for donor phones (bulk list queries blocked for non-admins)
+    match /blood_donor_contacts/{donorId} {
+      allow get: if isValidId(donorId) && (
+        isOwner(existing().user_id) ||
+        isAdmin() ||
+        (
+          isVerified() &&
+          existing().consent_contact == true &&
+          existing().verification_status == 'verified' &&
+          existing().deleted_at == null
+        )
+      );
+      allow list: if isAdmin();
+      allow create: if isValidId(donorId) &&
+        isVerified() &&
+        isValidBloodDonorContact(incoming()) &&
+        incoming().id == donorId &&
+        incoming().user_id == request.auth.uid &&
+        incoming().consent_contact == true &&
+        existsAfter(/databases/$(database)/documents/blood_donors/$(donorId));
+      allow update: if isValidId(donorId) && isVerified() && isValidBloodDonorContact(incoming()) && (
+        isAdmin() || (
+          isOwner(existing().user_id) &&
+          incoming().id == existing().id &&
+          incoming().user_id == existing().user_id &&
+          createdAtImmutable() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['phone', 'consent_contact', 'deleted_at', 'updated_at'])
+        )
+      );
+      allow delete: if isValidId(donorId) && (isOwner(existing().user_id) || isAdmin());
+    }
+
+    match /blood_bank_inventory/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if existing().hospital_id is string;
+      allow create: if isValidId(itemId) && isAdmin() && isValidBloodBankInventory(incoming());
+      allow update: if isValidId(itemId) && isAdmin() && isValidBloodBankInventory(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['stock_level', 'units_available', 'reported_at', 'updated_at']);
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+
+    // =========================================================================
+    // 18-26. COMMUNITY: REVIEWS, LEADS, Q&A, POLLS, ARTICLES
+    // =========================================================================
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && (
+        (existing().status == 'approved' && existing().deleted_at == null) ||
+        isOwner(existing().user_id) ||
+        isAdmin()
+      );
+      allow list: if (existing().status == 'approved' && existing().deleted_at == null) ||
+        (isVerified() && existing().user_id == request.auth.uid) ||
+        isAdmin();
+      allow create: if isValidId(reviewId) &&
+        isVerified() &&
+        isValidReview(incoming()) &&
+        incoming().id == reviewId &&
+        incoming().user_id == request.auth.uid &&
+        incoming().status == 'pending';
+      allow update: if isValidId(reviewId) && isVerified() && isValidReview(incoming()) && (
+        isAdmin() || (
+          isOwner(existing().user_id) &&
+          existing().status == 'pending' &&
+          incoming().status == 'pending' &&
+          incoming().user_id == existing().user_id &&
+          incoming().entity_type == existing().entity_type &&
+          incoming().entity_id == existing().entity_id &&
+          createdAtImmutable() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'comment', 'review_text', 'reviewer_name', 'updated_at'])
+        )
+      );
+      allow delete: if isValidId(reviewId) && (isOwner(existing().user_id) || isAdmin());
+    }
+
+    // Patient leads contain PII (patient_name, patient_phone): strictly isolated
+    match /leads/{leadId} {
+      allow get: if isValidId(leadId) && (
+        isOwner(existing().user_id) ||
+        (existing().entity_type == 'doctor' && isDoctorOwner(existing().entity_id)) ||
+        ('doctor_id' in existing() && existing().doctor_id is string && isDoctorOwner(existing().doctor_id)) ||
+        isAdmin()
+      );
+      allow list: if isAdmin() || (isVerified() && existing().user_id == request.auth.uid);
+      allow create: if isValidId(leadId) &&
+        isVerified() &&
+        isValidLead(incoming()) &&
+        incoming().id == leadId &&
+        incoming().user_id == request.auth.uid &&
+        incoming().status == 'new';
+      allow update: if isValidId(leadId) && isVerified() && isValidLead(incoming()) && (
+        isAdmin() || (
+          (
+            (existing().entity_type == 'doctor' && isDoctorOwner(existing().entity_id)) ||
+            ('doctor_id' in existing() && existing().doctor_id is string && isDoctorOwner(existing().doctor_id))
+          ) &&
+          existing().status != 'closed' &&
+          existing().status != 'completed' &&
+          existing().status != 'cancelled' &&
+          existing().status != 'spam' &&
+          incoming().user_id == existing().user_id &&
+          createdAtImmutable() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'contacted_at', 'updated_at'])
+        )
+      );
+      allow delete: if isValidId(leadId) && isAdmin();
+    }
+
+    match /questions/{questionId} {
+      allow get: if isValidId(questionId) && (
+        (existing().status == 'approved' && existing().deleted_at == null) ||
+        isOwner(existing().user_id) ||
+        isAdmin()
+      );
+      allow list: if (existing().status == 'approved' && existing().deleted_at == null) ||
+        (isVerified() && existing().user_id == request.auth.uid) ||
+        isAdmin();
+      allow create: if isValidId(questionId) &&
+        isVerified() &&
+        isValidQuestion(incoming()) &&
+        incoming().id == questionId &&
+        incoming().user_id == request.auth.uid &&
+        incoming().status == 'pending';
+      allow update: if isValidId(questionId) && isVerified() && isValidQuestion(incoming()) && (
+        isAdmin() || (
+          isOwner(existing().user_id) &&
+          existing().status != 'rejected' &&
+          incoming().status == existing().status &&
+          createdAtImmutable() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'category_id', 'author_name', 'user_id', 'updated_at'])
+        )
+      );
+      allow delete: if isValidId(questionId) && (isOwner(existing().user_id) || isAdmin());
+    }
+
+    match /question_upvotes/{voteId} {
+      allow get: if isValidCompositeId(voteId) && (isOwner(existing().user_id) || isAdmin());
+      allow list: if isAdmin() || (isVerified() && existing().user_id == request.auth.uid);
+      allow create: if isValidCompositeId(voteId) &&
+        isVerified() &&
+        incoming().keys().hasAll(['id', 'question_id']) &&
+        incoming().keys().hasOnly(['id', 'question_id', 'user_id', 'session_id', 'voter_key', 'created_at']) &&
+        isValidCompositeId(incoming().id) &&
+        isValidId(incoming().question_id) &&
+        hasOptStr(incoming(), 'session_id', 128) &&
+        hasOptStr(incoming(), 'voter_key', 128) &&
+        hasOptStr(incoming(), 'created_at', 40) &&
+        incoming().user_id == request.auth.uid &&
+        exists(/databases/$(database)/documents/questions/$(incoming().question_id));
+      allow update: if false;
+      allow delete: if isValidCompositeId(voteId) && (isOwner(existing().user_id) || isAdmin());
+    }
+
+    match /answers/{answerId} {
+      allow get: if isValidId(answerId) && (
+        (existing().status == 'approved' && existing().deleted_at == null) ||
+        isOwner(existing().user_id) ||
+        isAdmin()
+      );
+      allow list: if (existing().status == 'approved' && existing().deleted_at == null) ||
+        (isVerified() && existing().user_id == request.auth.uid) ||
+        isAdmin();
+      allow create: if isValidId(answerId) &&
+        isVerified() &&
+        isValidAnswer(incoming()) &&
+        incoming().id == answerId &&
+        incoming().user_id == request.auth.uid &&
+        exists(/databases/$(database)/documents/questions/$(incoming().question_id));
+      allow update: if isValidId(answerId) && isVerified() && isValidAnswer(incoming()) && (
+        isAdmin() || (
+          isOwner(existing().user_id) &&
+          existing().status != 'rejected' &&
+          incoming().question_id == existing().question_id &&
+          createdAtImmutable() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['body', 'author_name', 'user_id', 'updated_at'])
+        )
+      );
+      allow delete: if isValidId(answerId) && (isOwner(existing().user_id) || isAdmin());
+    }
+
+    match /polls/{pollId} {
+      allow get: if isValidId(pollId) && (
+        existing().status == 'active' || existing().status == 'closed' || existing().is_active == true || isAdmin()
+      );
+      allow list: if existing().status in ['active', 'closed'] || existing().is_active == true || isAdmin();
+      allow create: if isValidId(pollId) && isAdmin() && isValidPoll(incoming());
+      allow update: if isValidId(pollId) && isAdmin() && isValidPoll(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'question', 'title_translations', 'status', 'is_active', 'total_votes',
+          'poll_options', 'starts_at', 'ends_at', 'expires_at', 'deleted_at', 'updated_at'
+        ]);
+      allow delete: if isValidId(pollId) && isAdmin();
+    }
+
+    match /poll_options/{optionId} {
+      allow get: if isValidId(optionId);
+      allow list: if existing().poll_id is string;
+      allow create: if isValidId(optionId) && isAdmin() && isValidPollOption(incoming());
+      allow update: if isValidId(optionId) && isAdmin() && isValidPollOption(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['option_text', 'label_translations', 'vote_count', 'display_order', 'updated_at']);
+      allow delete: if isValidId(optionId) && isAdmin();
+    }
+
+    match /poll_votes/{voteId} {
+      allow get: if isValidCompositeId(voteId) && (isOwner(existing().user_id) || isAdmin());
+      allow list: if isAdmin() || (isVerified() && existing().user_id == request.auth.uid);
+      allow create: if isValidCompositeId(voteId) &&
+        isVerified() &&
+        incoming().keys().hasAll(['id', 'poll_id', 'option_id']) &&
+        incoming().keys().hasOnly(['id', 'poll_id', 'option_id', 'user_id', 'voter_key', 'created_at']) &&
+        isValidCompositeId(incoming().id) &&
+        isValidId(incoming().poll_id) &&
+        isValidId(incoming().option_id) &&
+        hasOptStr(incoming(), 'voter_key', 128) &&
+        hasOptStr(incoming(), 'created_at', 40) &&
+        incoming().user_id == request.auth.uid &&
+        exists(/databases/$(database)/documents/polls/$(incoming().poll_id));
+      allow update: if false;
+      allow delete: if isValidCompositeId(voteId) && isAdmin();
+    }
+
+    match /articles/{articleId} {
+      allow get: if isValidId(articleId) && (
+        ((existing().status == 'published' || existing().is_published == true) && existing().deleted_at == null) || isAdmin()
+      );
+      allow list: if ((existing().status == 'published' || existing().is_published == true) && existing().deleted_at == null) || isAdmin();
+      allow create: if isValidId(articleId) && isAdmin() && isValidArticle(incoming());
+      allow update: if isValidId(articleId) && isAdmin() && isValidArticle(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug', 'title_translations', 'summary_translations', 'body_translations',
+          'body_html', 'cover_image_url', 'category_id', 'category', 'author_doctor_id',
+          'author_name', 'tags', 'meta_title', 'meta_description', 'read_time_minutes',
+          'view_count', 'is_published', 'status', 'search_tokens', 'published_at', 'deleted_at', 'updated_at'
+        ]);
+      allow delete: if isValidId(articleId) && isAdmin();
+    }
+
+    // =========================================================================
+    // 27-30. SYMPTOMS, TESTS & AMBULANCE SERVICES
+    // =========================================================================
+    match /symptoms/{symptomId} {
+      allow get: if isValidId(symptomId) && ((existing().is_active != false && existing().deleted_at == null) || isAdmin());
+      allow list: if (existing().is_active != false && existing().deleted_at == null) || isAdmin();
+      allow create: if isValidId(symptomId) && isAdmin() && isValidSymptom(incoming());
+      allow update: if isValidId(symptomId) && isAdmin() && isValidSymptom(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug', 'title_translations', 'description_translations',
+          'common_causes_translations', 'when_to_see_doctor_translations',
+          'cover_image_url', 'display_order', 'is_active', 'is_emergency',
+          'search_tokens', 'deleted_at', 'updated_at'
+        ]);
+      allow delete: if isValidId(symptomId) && isAdmin();
+    }
+
+    match /symptom_categories/{linkId} {
+      allow get: if isValidId(linkId);
+      allow list: if existing().symptom_id is string && existing().category_id is string;
+      allow create: if isValidId(linkId) && isAdmin() && isValidSymptomCategory(incoming());
+      allow update: if isValidId(linkId) && isAdmin() && isValidSymptomCategory(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['symptom_id', 'category_id', 'display_order', 'updated_at']);
+      allow delete: if isValidId(linkId) && isAdmin();
+    }
+
+    match /test_catalog/{testId} {
+      allow get: if isValidId(testId) && (existing().is_active != false || isAdmin());
+      allow list: if existing().is_active != false || isAdmin();
+      allow create: if isValidId(testId) && isAdmin() && isValidTestCatalog(incoming());
+      allow update: if isValidId(testId) && isAdmin() && isValidTestCatalog(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'canonical_key', 'category', 'name_translations', 'aliases',
+          'display_order', 'is_active', 'is_popular', 'updated_at'
+        ]);
+      allow delete: if isValidId(testId) && isAdmin();
+    }
+
+    match /ambulance_services/{serviceId} {
+      allow get: if isValidId(serviceId) && ((existing().is_active != false && existing().deleted_at == null) || isAdmin());
+      allow list: if (existing().is_active != false && existing().deleted_at == null) || isAdmin();
+      allow create: if isValidId(serviceId) && isAdmin() && isValidAmbulanceService(incoming());
+      allow update: if isValidId(serviceId) && isAdmin() && isValidAmbulanceService(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'name_translations', 'location_id', 'hospital_id', 'phone',
+          'whatsapp_number', 'coverage_radius_km', 'per_km_rate', 'vehicle_count',
+          'is_24x7', 'is_icu_equipped', 'is_active', 'verification_status', 'deleted_at', 'updated_at'
+        ]);
+      allow delete: if isValidId(serviceId) && isAdmin();
+    }
+
+    // =========================================================================
+    // 31-34. NOTIFICATIONS & PUSH (FCM)
+    // =========================================================================
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && (
+        isAdmin() ||
+        (existing().is_active == true && existing().is_draft != true && existing().type in ['general', 'emergency']) ||
+        (isVerified() && existing().type == 'personal' && existing().target_user_id == request.auth.uid)
+      );
+      allow list: if isAdmin() ||
+        (existing().is_active == true && existing().is_draft != true && existing().type in ['general', 'emergency']) ||
+        (isVerified() && existing().target_user_id == request.auth.uid);
+      allow create: if isValidId(notificationId) && isAdmin() && isValidNotification(incoming());
+      allow update: if isValidId(notificationId) && isAdmin() && isValidNotification(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'type', 'title', 'body', 'target_url', 'target_user_id',
+          'show_as_banner', 'is_active', 'is_draft', 'publish_at', 'expires_at',
+          'push_dispatched_at', 'push_result', 'push_retry_at', 'updated_at'
+        ]);
+      allow delete: if isValidId(notificationId) && isAdmin();
+    }
+
+    match /notification_reads/{readId} {
+      allow get: if isValidCompositeId(readId) && (isOwner(existing().user_id) || isAdmin());
+      allow list: if isVerified() && (existing().user_id == request.auth.uid || isAdmin());
+      allow create: if isValidCompositeId(readId) &&
+        isVerified() &&
+        isValidNotificationRead(incoming()) &&
+        incoming().user_id == request.auth.uid &&
+        exists(/databases/$(database)/documents/notifications/$(incoming().notification_id));
+      allow update: if false;
+      allow delete: if isValidCompositeId(readId) && (isOwner(existing().user_id) || isAdmin());
+    }
+
+    match /push_subscriptions/{subId} {
+      allow get: if isValidCompositeId(subId) && (isOwner(existing().user_id) || isAdmin());
+      allow list: if isAdmin() || (isVerified() && existing().user_id == request.auth.uid);
+      allow create: if isValidCompositeId(subId) &&
+        isVerified() &&
+        isValidPushSubscription(incoming()) &&
+        incoming().user_id == request.auth.uid;
+      allow update: if isValidCompositeId(subId) &&
+        isVerified() &&
+        isValidPushSubscription(incoming()) && (
+          isAdmin() || (
+            isOwner(existing().user_id) &&
+            incoming().user_id == existing().user_id &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'endpoint', 'fcm_token', 'p256dh', 'auth', 'topics', 'locale', 'last_seen_at', 'updated_at'
+            ])
+          )
+        );
+      allow delete: if isValidCompositeId(subId) && (isOwner(existing().user_id) || isAdmin());
+    }
+
+    match /push_deliveries/{deliveryId} {
+      allow get: if isValidCompositeId(deliveryId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidCompositeId(deliveryId) && isAdmin() && isValidPushDelivery(incoming());
+      allow update: if isValidCompositeId(deliveryId) && isAdmin() && isValidPushDelivery(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'attempts', 'error', 'updated_at']);
+      allow delete: if isValidCompositeId(deliveryId) && isAdmin();
+    }
+
+    // =========================================================================
+    // 35-47. GOVERNANCE, TELEMETRY, CMS, SUBSCRIPTIONS
+    // =========================================================================
+    match /data_reports/{reportId} {
+      allow get: if isValidId(reportId) && (isOwner(existing().user_id) || isAdmin());
+      allow list: if isAdmin() || (isVerified() && existing().user_id == request.auth.uid);
+      allow create: if isValidId(reportId) &&
+        isVerified() &&
+        isValidDataReport(incoming()) &&
+        incoming().id == reportId &&
+        incoming().user_id == request.auth.uid &&
+        incoming().status == 'pending';
+      allow update: if isValidId(reportId) && isAdmin() && isValidDataReport(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'admin_note', 'resolved_by', 'resolved_at', 'updated_at']);
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    match /analytics_events/{eventId} {
+      allow get: if isValidId(eventId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(eventId) &&
+        isVerified() &&
+        isValidAnalyticsEvent(incoming()) &&
+        incoming().id == eventId;
+      allow update: if false;
+      allow delete: if isValidId(eventId) && isAdmin();
+    }
+
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isAdmin() &&
+        incoming().keys().hasAll(['id', 'actor_id', 'action', 'entity_type']) &&
+        isValidId(incoming().id) &&
+        hasValidStr(incoming(), 'action', 1, 60) &&
+        hasValidStr(incoming(), 'entity_type', 1, 80);
+      allow update, delete: if false;
+    }
+
+    match /rate_limit_events/{keyId} {
+      allow get: if isValidCompositeId(keyId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidCompositeId(keyId) && isAdmin() && isValidInternalDoc(incoming());
+      allow update: if isValidCompositeId(keyId) && isAdmin() && isValidInternalDoc(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['count', 'window_start_ms', 'expires_at_ms', 'updated_at']);
+      allow delete: if isValidCompositeId(keyId) && isAdmin();
+    }
+
+    match /app_settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if existing().id is string;
+      allow create: if isValidId(settingId) && isAdmin() && isValidAppSetting(incoming());
+      allow update: if isValidId(settingId) && isAdmin() && isValidAppSetting(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'key', 'app_name', 'contact_email', 'contact_phone', 'contact_whatsapp',
+          'default_locale', 'favicon_url', 'logo_url', 'features', 'footer_links',
+          'homepage_settings', 'seo_defaults', 'social_links', 'supported_locales',
+          'theme_colors', 'updated_by', 'updated_at'
+        ]);
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    match /custom_pages/{pageId} {
+      allow get: if isValidId(pageId) && (existing().is_published == true || isAdmin());
+      allow list: if existing().is_published == true || isAdmin();
+      allow create: if isValidId(pageId) && isAdmin() && isValidCustomPage(incoming());
+      allow update: if isValidId(pageId) && isAdmin() && isValidCustomPage(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug', 'title', 'blocks', 'is_published', 'show_in_menu', 'menu_icon',
+          'menu_order', 'meta_title', 'meta_description', 'og_image', 'deleted_at', 'updated_at'
+        ]);
+      allow delete: if isValidId(pageId) && isAdmin();
+    }
+
+    match /page_submissions/{subId} {
+      allow get: if isValidId(subId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(subId) &&
+        isVerified() &&
+        incoming().keys().hasAll(['id', 'page_id', 'payload']) &&
+        incoming().keys().hasOnly([
+          'id', 'page_id', 'user_id', 'block_index', 'payload', 'submission_data',
+          'handled_by', 'handled_at', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(incoming().id) &&
+        isValidId(incoming().page_id) &&
+        incoming().user_id == request.auth.uid &&
+        incoming().payload is map &&
+        hasOptNum(incoming(), 'block_index') &&
+        hasOptMap(incoming(), 'submission_data') &&
+        hasOptStr(incoming(), 'created_at', 40) &&
+        hasOptStr(incoming(), 'updated_at', 40) &&
+        exists(/databases/$(database)/documents/custom_pages/$(incoming().page_id));
+      allow update: if isValidId(subId) && isAdmin() && isValidInternalDoc(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['handled_by', 'handled_at', 'updated_at']);
+      allow delete: if isValidId(subId) && isAdmin();
+    }
+
+    match /ads/{adId} {
+      allow get: if isValidId(adId) && ((existing().is_active == true && existing().deleted_at == null) || isAdmin());
+      allow list: if (existing().is_active == true && existing().deleted_at == null) || isAdmin();
+      allow create: if isValidId(adId) && isAdmin() && isValidAd(incoming());
+      allow update: if isValidId(adId) && isAdmin() && isValidAd(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'sponsor_name', 'placement', 'image_url', 'target_url',
+          'start_date', 'end_date', 'display_order', 'is_active', 'deleted_at', 'updated_at'
+        ]);
+      allow delete: if isValidId(adId) && isAdmin();
+    }
+
+    match /admin_users/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId) && isAdmin() && isValidAdminUser(incoming());
+      allow update: if isValidId(adminId) && isAdmin() && isValidAdminUser(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'role', 'permissions', 'is_active', 'last_login_at', 'updated_at']);
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+
+    match /subscription_plans/{planId} {
+      allow get: if isValidId(planId) && (existing().is_active != false || isAdmin());
+      allow list: if existing().is_active != false || isAdmin();
+      allow create: if isValidId(planId) && isAdmin() && isValidSubscriptionPlan(incoming());
+      allow update: if isValidId(planId) && isAdmin() && isValidSubscriptionPlan(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug', 'tier', 'name_translations', 'benefits', 'applies_to',
+          'price_monthly', 'price_yearly', 'is_active', 'updated_at'
+        ]);
+      allow delete: if isValidId(planId) && isAdmin();
+    }
+
+    match /subscriptions/{subId} {
+      allow get: if isValidId(subId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(subId) && isAdmin() && isValidSubscription(incoming());
+      allow update: if isValidId(subId) && isAdmin() && isValidSubscription(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['plan_id', 'status', 'auto_renew', 'payment_ref', 'expires_at', 'updated_at']);
+      allow delete: if isValidId(subId) && isAdmin();
+    }
+
+    match /public_entity_tiers/{tierId} {
+      allow get: if isValidId(tierId);
+      allow list: if existing().entity_id is string;
+      allow create: if isValidId(tierId) && isAdmin() && isValidPublicEntityTier(incoming());
+      allow update: if isValidId(tierId) && isAdmin() && isValidPublicEntityTier(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['tier', 'updated_at']);
+      allow delete: if isValidId(tierId) && isAdmin();
+    }
+
+    match /rating_seed_backup/{backupId} {
+      allow get: if isValidId(backupId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(backupId) && isAdmin() && isValidInternalDoc(incoming());
+      allow update: if isValidId(backupId) && isAdmin() && isValidInternalDoc(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['rating_avg', 'rating_count', 'backed_up_at', 'updated_at']);
+      allow delete: if isValidId(backupId) && isAdmin();
+    }
+
+    // =========================================================================
+    // 48-58. ADMIN AGENT / MCP & OAUTH PROTOCOL COLLECTIONS (STRICT ADMIN ONLY)
+    // =========================================================================
+    match /agent_actions/{actionId} {
+      allow get: if isValidId(actionId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(actionId) && isAdmin() && isValidInternalDoc(incoming());
+      allow update: if isValidId(actionId) && isAdmin() && isValidInternalDoc(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'decided_by', 'decided_at', 'decision_note', 'executed_at', 'result', 'result_status', 'updated_at']);
+      allow delete: if isValidId(actionId) && isAdmin();
+    }
+
+    match /agent_grants/{grantId} {
+      allow get: if isValidCompositeId(grantId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidCompositeId(grantId) && isAdmin() && isValidInternalDoc(incoming());
+      allow update: if isValidCompositeId(grantId) && isAdmin() && isValidInternalDoc(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['mode', 'daily_limit', 'updated_by', 'updated_at']);
+      allow delete: if isValidCompositeId(grantId) && isAdmin();
+    }
+
+    match /agent_suggestions/{suggestionId} {
+      allow get: if isValidId(suggestionId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(suggestionId) && isAdmin() && isValidInternalDoc(incoming());
+      allow update: if isValidId(suggestionId) && isAdmin() && isValidInternalDoc(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['reason', 'suggested_action', 'confidence', 'updated_at']);
+      allow delete: if isValidId(suggestionId) && isAdmin();
+    }
+
+    match /agent_tokens/{tokenId} {
+      allow get: if isValidId(tokenId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(tokenId) && isAdmin() && isValidInternalDoc(incoming());
+      allow update: if isValidId(tokenId) && isAdmin() && isValidInternalDoc(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'scopes', 'daily_action_cap', 'is_active', 'revoked_at', 'last_used_at', 'updated_at']);
+      allow delete: if isValidId(tokenId) && isAdmin();
+    }
+
+    match /agent_usage/{usageId} {
+      allow get: if isValidCompositeId(usageId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidCompositeId(usageId) && isAdmin() && isValidInternalDoc(incoming());
+      allow update: if isValidCompositeId(usageId) && isAdmin() && isValidInternalDoc(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['actions', 'used', 'updated_at']);
+      allow delete: if isValidCompositeId(usageId) && isAdmin();
+    }
+
+    match /agent_usage_daily/{usageId} {
+      allow get: if isValidCompositeId(usageId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidCompositeId(usageId) && isAdmin() && isValidInternalDoc(incoming());
+      allow update: if isValidCompositeId(usageId) && isAdmin() && isValidInternalDoc(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['used', 'updated_at']);
+      allow delete: if isValidCompositeId(usageId) && isAdmin();
+    }
+
+    match /oauth_auth_requests/{reqId} {
+      allow get: if isValidCompositeId(reqId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidCompositeId(reqId) && isAdmin() && isValidInternalDoc(incoming());
+      allow update: if isValidCompositeId(reqId) && isAdmin() && isValidInternalDoc(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['consumed_at', 'updated_at']);
+      allow delete: if isValidCompositeId(reqId) && isAdmin();
+    }
+
+    match /oauth_clients/{clientId} {
+      allow get: if isValidCompositeId(clientId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidCompositeId(clientId) && isAdmin() && isValidInternalDoc(incoming());
+      allow update: if isValidCompositeId(clientId) && isAdmin() && isValidInternalDoc(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['client_name', 'redirect_uris', 'last_used_at', 'updated_at']);
+      allow delete: if isValidCompositeId(clientId) && isAdmin();
+    }
+
+    match /oauth_codes/{codeId} {
+      allow get: if isValidCompositeId(codeId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidCompositeId(codeId) && isAdmin() && isValidInternalDoc(incoming());
+      allow update: if isValidCompositeId(codeId) && isAdmin() && isValidInternalDoc(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['used_at', 'updated_at']);
+      allow delete: if isValidCompositeId(codeId) && isAdmin();
+    }
+
+    match /oauth_grants/{grantId} {
+      allow get: if isValidCompositeId(grantId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidCompositeId(grantId) && isAdmin() && isValidInternalDoc(incoming());
+      allow update: if isValidCompositeId(grantId) && isAdmin() && isValidInternalDoc(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['scopes', 'updated_at']);
+      allow delete: if isValidCompositeId(grantId) && isAdmin();
+    }
+
+    match /oauth_tokens/{tokenId} {
+      allow get: if isValidCompositeId(tokenId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidCompositeId(tokenId) && isAdmin() && isValidInternalDoc(incoming());
+      allow update: if isValidCompositeId(tokenId) && isAdmin() && isValidInternalDoc(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['revoked_at', 'used_at', 'updated_at']);
+      allow delete: if isValidCompositeId(tokenId) && isAdmin();
+    }
+  }
+}

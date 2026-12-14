@@ -1,40 +1,49 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@vytanexa/database';
+import { getFirebaseServerUser } from '@/lib/auth-server';
+
+type UserRow = Database['public']['Tables']['users']['Row'];
 
 /**
- * Resolves the signed-in user's session + `public.users` profile row
- * in one place — VYTANEXA-BLUEPRINT.md § S16/S17 both need this (the
- * More page's account header, Account pages' auth guard). The
- * `public.users` row is guaranteed to exist for any real session via
- * `trg_on_auth_user_created` (migration 0005) — Supabase Auth handles
- * `auth.users` itself; this joins in the app-specific profile fields
- * (name, preferred_language, default_location_id, etc.).
- *
- * Returns `null` for guests — every caller treats that as "show the
- * guest/sign-in state", never as an error.
+ * Resolves the signed-in Firebase Auth user + app profile in one place.
+ * Returns `null` for guests so callers render the guest/sign-in state.
  */
 export async function getCurrentUser(supabase: SupabaseClient<Database>) {
-  const {
-    data: { user: authUser },
-  } = await supabase.auth.getUser();
+  const fbUser = await getFirebaseServerUser();
+  if (!fbUser) return null;
 
-  if (!authUser) return null;
-
-  const { data: profile, error } = await supabase
+  const { data: existingProfile } = await supabase
     .from('users')
     .select('*')
-    .eq('id', authUser.id)
-    .single();
+    .eq('id', fbUser.uid)
+    .maybeSingle();
 
-  if (error || !profile) {
-    // Session exists but the profile row hasn't synced yet (trigger
-    // race on first sign-up) or was soft-deleted — treat as guest
-    // rather than crashing the page.
-    console.error('getCurrentUser: profile lookup failed:', error?.message);
-    return null;
-  }
+  const now = new Date().toISOString();
+  const profile: UserRow = existingProfile ?? {
+    id: fbUser.uid,
+    name: fbUser.name ?? null,
+    phone: null,
+    email: fbUser.email ?? null,
+    preferred_language: 'bn',
+    default_location_id: null,
+    is_guest_converted: false,
+    notification_prefs: { general: true, emergency: true, articles: true },
+    deleted_at: null,
+    created_at: now,
+    updated_at: now,
+  };
 
-  return { authUser, profile };
+  return {
+    authUser: {
+      id: fbUser.uid,
+      email: fbUser.email ?? undefined,
+      user_metadata: {
+        full_name: fbUser.name ?? undefined,
+        avatar_url: fbUser.picture ?? undefined,
+      },
+    },
+    profile,
+  };
 }
 
 export type CurrentUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;

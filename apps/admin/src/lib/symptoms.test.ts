@@ -75,7 +75,7 @@ test('coverImageProblem accepts the hosts the web can render and rejects the res
     'https://placehold.co/600x400',
     'https://via.placeholder.com/600',
     'https://abc.placeholder.com/x.png',
-    'https://myproj.supabase.co/storage/v1/object/public/covers/a.png',
+    'https://firebasestorage.googleapis.com/v0/b/vytanexa/o/cover.png',
   ]) {
     assert.equal(coverImageProblem(ok), null, ok);
   }
@@ -85,9 +85,6 @@ test('coverImageProblem accepts the hosts the web can render and rejects the res
     'not a url',
     'https://evil.example.com/a.png',
     'https://i.ibb.co.evil.com/a.png', // look-alike suffix
-    'https://a.b.supabase.co/storage/v1/object/public/x.png', // two labels: not matched by "*"
-    'https://myproj.supabase.co/rest/v1/secret', // not the public storage path
-    'https://supabase.co/storage/v1/object/public/x.png', // no subdomain label
   ]) {
     assert.notEqual(coverImageProblem(bad), null, bad);
   }

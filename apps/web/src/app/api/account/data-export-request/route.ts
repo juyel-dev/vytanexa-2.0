@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { getFirebaseServerUser } from '@/lib/auth-server';
 import { getT } from '@vytanexa/i18n/server';
 
 /**
@@ -22,14 +23,13 @@ import { getT } from '@vytanexa/i18n/server';
 export async function POST() {
   const tCommon = await getT('common');
   const t = await getT('validation');
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getFirebaseServerUser();
 
   if (!user) {
     return NextResponse.json({ error: tCommon('signIn') }, { status: 401 });
   }
+
+  const supabase = createClient();
 
   // Every tap used to insert another request row — an admin queue could be
   // flooded by one user. One request per 24h; repeats are acknowledged

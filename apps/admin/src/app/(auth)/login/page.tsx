@@ -1,60 +1,72 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
+import { auth } from '@vytanexa/firebase';
 import { useT } from '@vytanexa/i18n/client';
 
-/**
- * Admin Login — ADMIN-PANEL-SPEC.md § A02 "Authentication Flow".
- *
- * Supabase Auth email/password (a SEPARATE credential set from the
- * user-app's phone-OTP flow). No public signup — accounts are created
- * only by super_admin via the Admin Users screen (A14).
- *
- * Posts to `/api/admin/login` (a Route Handler) rather than calling the
- * browser Supabase client directly — keeps the ~67KB supabase-js bundle
- * OUT of the login page's First Load JS, the same bundle-size lesson
- * documented in CHECKPOINT.md §6 and applied across apps/web.
- */
 export default function AdminLogin() {
+  return (
+    <Suspense fallback={null}>
+      <AdminLoginContent />
+    </Suspense>
+  );
+}
+
+/**
+ * Admin Login — Firebase Auth Google Sign-In only (Spark plan).
+ * Posts the Firebase ID token to `/api/admin/login`, which verifies the
+ * RS256 token and checks custom claims / active `admin_users` membership.
+ */
+function AdminLoginContent() {
   const t = useT('auth');
   const router = useRouter();
   const searchParams = useSearchParams();
-  // The dashboard lives at `/` (the `(dashboard)` route group adds no
-  // path segment), NOT `/dashboard` — defaulting there would land an
-  // admin on a 404 right after signing in.
-  // Same-site paths only: an absolute or protocol-relative `next` would be an open redirect.
   const requested = searchParams.get('next') ?? '/';
-  const next = requested.startsWith('/') && !requested.startsWith('//') && !requested.startsWith('/\\') ? requested : '/';
+  const next =
+    requested.startsWith('/') && !requested.startsWith('//') && !requested.startsWith('/\\')
+      ? requested
+      : '/';
+  const accessDenied = searchParams.get('error') === 'access_denied';
 
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(accessDenied ? t('accessDenied') : null);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleGoogleSignIn = async () => {
+    if (loading) return;
     setLoading(true);
     setError(null);
 
-    const res = await fetch('/api/admin/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: email.trim(), password }),
-    }).catch(() => null);
+    try {
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      const credential = await signInWithPopup(auth, provider);
+      const idToken = await credential.user.getIdToken();
 
-    setLoading(false);
+      const res = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+      }).catch(() => null);
 
-    if (!res || !res.ok) {
-      const data = res ? await res.json().catch(() => null) : null;
-      setError(data?.error ?? t('error'));
-      return;
+      if (!res || !res.ok) {
+        const data = res ? await res.json().catch(() => null) : null;
+        await signOut(auth).catch(() => {});
+        setError(data?.error ?? t('accessDenied'));
+        return;
+      }
+
+      router.push(next);
+      router.refresh();
+    } catch (err) {
+      const code = (err as { code?: string } | null)?.code;
+      if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
+        setError(t('accessDenied'));
+      }
+    } finally {
+      setLoading(false);
     }
-    // The dashboard layout re-checks admin_users for `is_active=true`,
-    // so a user who signs in but has no active operator row is sent
-    // back here with access_denied rather than landing on the panel.
-    router.push(next);
-    router.refresh();
   };
 
   return (
@@ -70,42 +82,39 @@ export default function AdminLogin() {
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-          <label className="flex flex-col gap-1">
-            <span className="text-admin-h3 text-neutral-700">{t('email')}</span>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              inputMode="email"
-              className="h-11 rounded-md border border-admin-border px-3 text-admin-body outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-admin-h3 text-neutral-700">{t('password')}</span>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className="h-11 rounded-md border border-admin-border px-3 text-admin-body outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
-            />
-          </label>
-
-          {error && <p className="text-admin-body text-emergency-600">{error}</p>}
+        <div className="flex flex-col gap-3">
+          {error && <p className="text-center text-admin-body text-emergency-600">{error}</p>}
 
           <button
-            type="submit"
-            disabled={loading || !email || !password}
-            className="mt-1 h-11 rounded-md bg-brand-600 text-admin-body font-semibold text-white disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+            type="button"
+            disabled={loading}
+            onClick={() => void handleGoogleSignIn()}
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-md border border-admin-border bg-white px-4 text-admin-body font-semibold text-neutral-800 transition-colors hover:bg-neutral-50 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
           >
-            {loading ? 'সাইন ইন হচ্ছে...' : t('submit')}
+            <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden>
+              <path
+                fill="#4285F4"
+                d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+              />
+              <path
+                fill="#34A853"
+                d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+              />
+              <path
+                fill="#EA4335"
+                d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+              />
+            </svg>
+            {loading ? 'সাইন ইন হচ্ছে...' : 'Google দিয়ে সাইন ইন'}
           </button>
-        </form>
+        </div>
 
         <p className="mt-4 text-center text-admin-small text-neutral-400">
-          No public signup — accounts are created by super_admin (A14).
+          No public signup — accounts are authorized by super_admin (A14).
         </p>
       </div>
     </div>

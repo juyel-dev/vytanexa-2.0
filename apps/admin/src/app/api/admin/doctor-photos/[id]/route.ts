@@ -4,17 +4,14 @@ import { createServiceRoleClient } from '@/lib/supabase/service-role';
 import { requireRoleApi } from '@/lib/supabase/auth-verify';
 import { writeAudit } from '@/lib/audit';
 import { isUuid } from '@/lib/chamber-photos';
-import { approvedPhotoPath, parsePhotoDecision, photoErrorFor } from '@/lib/doctor-photos';
+import { parsePhotoDecision, photoErrorFor } from '@/lib/doctor-photos';
 
 export const dynamic = 'force-dynamic';
 
-const SUBMISSIONS = 'doctor-photo-submissions';
-const PUBLIC = 'doctor-photos';
-
 /**
  * POST /api/admin/doctor-photos/:id — body { decision: 'approve' | 'reject', note? }.
- * Approve copies the photo from the private submissions bucket to the public bucket and then
- * sets the doctor's photo (DB function). Gate: admin. Audited.
+ * Spark-plan mode approves external HTTPS photo URLs directly without Cloud Storage copies.
+ * TODO(storage): Copy private submission to public Firebase Storage bucket when upgraded to Blaze plan.
  */
 export async function POST(request: Request, { params }: { params: { id: string } }) {
   const guard = await requireRoleApi('admin');
@@ -29,17 +26,10 @@ export async function POST(request: Request, { params }: { params: { id: string 
   if (!before) return NextResponse.json({ error: 'Photo not found' }, { status: 404 });
   if (before.status !== 'pending') return NextResponse.json({ error: 'This photo was already decided' }, { status: 409 });
 
-  let photoUrl: string | undefined;
-  if (input.decision === 'approve') {
-    const dest = approvedPhotoPath(before.doctor_id, before.id);
-    const copy = await supabase.storage.from(SUBMISSIONS).copy(before.storage_path, dest, { destinationBucket: PUBLIC });
-    // A second attempt after a partial failure finds the object already there; that is fine.
-    if (copy.error && !/exist|duplicate/i.test(copy.error.message)) {
-      console.error('doctor photo copy failed', copy.error.message);
-      return NextResponse.json({ error: 'Could not publish the photo file' }, { status: 502 });
-    }
-    photoUrl = supabase.storage.from(PUBLIC).getPublicUrl(dest).data.publicUrl;
-  }
+  const photoUrl =
+    input.decision === 'approve' && /^https:\/\//i.test(before.storage_path)
+      ? before.storage_path
+      : undefined;
 
   const { data: outcome, error } = await supabase.rpc('admin_decide_doctor_photo', {
     p_id: params.id,

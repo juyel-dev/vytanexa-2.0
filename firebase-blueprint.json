@@ -1,0 +1,700 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Minimal signed-in user preferences and contact profile (DPDP Act 2023 compliant).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "phone": { "type": "string", "maxLength": 20 },
+        "preferred_language": { "type": "string", "enum": ["bn", "en", "hi"] },
+        "default_location_id": { "type": "string", "maxLength": 128 },
+        "is_guest_converted": { "type": "boolean" },
+        "notification_prefs": { "type": "object" },
+        "deleted_at": { "type": "string", "maxLength": 40 },
+        "created_at": { "type": "string", "maxLength": 40 },
+        "updated_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id"]
+    },
+    "UserFavorite": {
+      "title": "UserFavorite",
+      "description": "User saved doctor or hospital bookmark.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "user_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "entity_type": { "type": "string", "enum": ["doctor", "hospital"] },
+        "entity_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "created_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "user_id", "entity_type", "entity_id"]
+    },
+    "Location": {
+      "title": "Location",
+      "description": "Indian administrative hierarchy node (state, district, sub_district, ward).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "parent_id": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["state", "district", "sub_district", "ward"] },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "name_translations": { "type": "object" },
+        "is_active": { "type": "boolean" },
+        "display_order": { "type": "number" },
+        "deleted_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "type", "slug"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Medical specialty catalog item.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "name_translations": { "type": "object" },
+        "is_active": { "type": "boolean" },
+        "display_order": { "type": "number" }
+      },
+      "required": ["id", "slug"]
+    },
+    "Doctor": {
+      "title": "Doctor",
+      "description": "Public healthcare practitioner profile.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "name_translations": { "type": "object" },
+        "bio_translations": { "type": "object" },
+        "photo_url": { "type": "string", "maxLength": 500 },
+        "category_id": { "type": "string", "maxLength": 128 },
+        "verification_status": { "type": "string", "enum": ["pending", "verified", "rejected", "suspended"] },
+        "hidden_by_doctor": { "type": "boolean" },
+        "is_hidden": { "type": "boolean" },
+        "registration_unverified": { "type": "boolean" },
+        "view_count": { "type": "number" },
+        "deleted_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "slug", "verification_status"]
+    },
+    "Chamber": {
+      "title": "Chamber",
+      "description": "Doctor clinic/chamber practice location and schedule.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "doctor_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "chamber_name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "address_line": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "location_id": { "type": "string", "maxLength": 128 },
+        "phone": { "type": "string", "maxLength": 20 },
+        "whatsapp_number": { "type": "string", "maxLength": 20 },
+        "map_link": { "type": "string", "maxLength": 500 },
+        "consultation_fee": { "type": "number" },
+        "is_primary": { "type": "boolean" },
+        "is_active": { "type": "boolean" },
+        "deleted_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "doctor_id", "chamber_name", "address_line"]
+    },
+    "ChamberPhoto": {
+      "title": "ChamberPhoto",
+      "description": "External HTTPS image reference for a chamber slot.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "chamber_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "kind": { "type": "string", "enum": ["signboard", "entrance", "inside"] },
+        "storage_path": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "created_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "chamber_id", "kind", "storage_path"]
+    },
+    "Hospital": {
+      "title": "Hospital",
+      "description": "Public hospital/clinic directory listing.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "name_translations": { "type": "object" },
+        "address_line": { "type": "string", "maxLength": 400 },
+        "location_id": { "type": "string", "maxLength": 128 },
+        "verification_status": { "type": "string", "enum": ["pending", "verified", "rejected", "suspended"] },
+        "deleted_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "slug", "verification_status"]
+    },
+    "DoctorHospitalLink": {
+      "title": "DoctorHospitalLink",
+      "description": "Join link between a doctor and a hospital.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "doctor_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "hospital_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "role": { "type": "string", "maxLength": 120 }
+      },
+      "required": ["id", "doctor_id", "hospital_id"]
+    },
+    "DoctorAccount": {
+      "title": "DoctorAccount",
+      "description": "Verified mapping from Firebase Auth UID to managed Doctor profile ID.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "user_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "doctor_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "consent_version": { "type": "string", "maxLength": 32 },
+        "consented_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "user_id", "doctor_id"]
+    },
+    "DoctorClaim": {
+      "title": "DoctorClaim",
+      "description": "User claim request to manage a doctor profile.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "doctor_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "user_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "registration_no_given": { "type": "string", "maxLength": 80 },
+        "note": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "withdrawn"] }
+      },
+      "required": ["id", "doctor_id", "user_id", "status"]
+    },
+    "DoctorPhotoSubmission": {
+      "title": "DoctorPhotoSubmission",
+      "description": "Pending profile photo URL submission awaiting moderation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "doctor_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "user_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "storage_path": { "type": "string", "minLength": 8, "maxLength": 500 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "replaced"] }
+      },
+      "required": ["id", "doctor_id", "user_id", "storage_path", "status"]
+    },
+    "DoctorProfileRevision": {
+      "title": "DoctorProfileRevision",
+      "description": "Audit revision trail of doctor self-edits.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "doctor_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actor_user_id": { "type": "string", "maxLength": 128 },
+        "changes": { "type": "object" },
+        "needs_review": { "type": "boolean" },
+        "reviewed_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "doctor_id", "changes", "needs_review"]
+    },
+    "DoctorClaimInvite": {
+      "title": "DoctorClaimInvite",
+      "description": "Single-use admin-issued invite token for a doctor profile.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "doctor_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "token": { "type": "string", "minLength": 8, "maxLength": 128 },
+        "redeemed_by": { "type": "string", "maxLength": 128 },
+        "redeemed_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "doctor_id", "token"]
+    },
+    "BloodDonor": {
+      "title": "BloodDonor",
+      "description": "Public voluntary blood donor listing WITHOUT phone PII.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "user_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "blood_group": { "type": "string", "enum": ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] },
+        "location_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "verification_status": { "type": "string", "enum": ["pending", "verified", "rejected", "suspended"] },
+        "consent_contact": { "type": "boolean" },
+        "is_available": { "type": "boolean" },
+        "deleted_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "user_id", "name", "blood_group", "location_id", "verification_status"]
+    },
+    "BloodDonorContact": {
+      "title": "BloodDonorContact",
+      "description": "Isolated PII contact doc holding blood donor phone number (DPDP Split Collection).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "user_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "phone": { "type": "string", "pattern": "^[6-9][0-9]{9}$", "maxLength": 10 },
+        "consent_contact": { "type": "boolean" },
+        "verification_status": { "type": "string", "enum": ["pending", "verified", "rejected", "suspended"] },
+        "deleted_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "user_id", "phone", "consent_contact", "verification_status"]
+    },
+    "BloodBankInventory": {
+      "title": "BloodBankInventory",
+      "description": "Hospital blood bank availability units.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "hospital_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "blood_group": { "type": "string", "enum": ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] },
+        "units_available": { "type": "number" }
+      },
+      "required": ["id", "hospital_id", "blood_group"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Patient review and rating (1-5) for doctor or hospital.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "entity_type": { "type": "string", "enum": ["doctor", "hospital"] },
+        "entity_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "user_id": { "type": "string", "maxLength": 128 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "maxLength": 1500 },
+        "reviewer_name": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "deleted_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "entity_type", "entity_id", "rating", "status"]
+    },
+    "Lead": {
+      "title": "Lead",
+      "description": "Sensitive patient callback/appointment booking request.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "user_id": { "type": "string", "maxLength": 128 },
+        "entity_type": { "type": "string", "enum": ["doctor", "hospital"] },
+        "entity_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "patient_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "patient_phone": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["new", "contacted", "closed", "spam"] }
+      },
+      "required": ["id", "entity_type", "entity_id", "patient_name", "patient_phone", "status"]
+    },
+    "Question": {
+      "title": "Question",
+      "description": "Community Q&A health question.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "user_id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 5, "maxLength": 240 },
+        "body": { "type": "string", "maxLength": 3000 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "upvote_count": { "type": "number" },
+        "answer_count": { "type": "number" },
+        "deleted_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "title", "status"]
+    },
+    "QuestionUpvote": {
+      "title": "QuestionUpvote",
+      "description": "Idempotent upvote lock doc keyed by questionId_userOrSession.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "question_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "user_id": { "type": "string", "maxLength": 128 },
+        "session_id": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["id", "question_id", "session_id"]
+    },
+    "Answer": {
+      "title": "Answer",
+      "description": "Answer to a community question.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "question_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "user_id": { "type": "string", "maxLength": 128 },
+        "body": { "type": "string", "minLength": 2, "maxLength": 4000 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "deleted_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "question_id", "body", "status"]
+    },
+    "Poll": {
+      "title": "Poll",
+      "description": "Community healthcare poll.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["draft", "active", "closed"] },
+        "total_votes": { "type": "number" }
+      },
+      "required": ["id", "status"]
+    },
+    "PollOption": {
+      "title": "PollOption",
+      "description": "Option belonging to a poll.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "poll_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "vote_count": { "type": "number" }
+      },
+      "required": ["id", "poll_id"]
+    },
+    "PollVote": {
+      "title": "PollVote",
+      "description": "Deduplicated vote record per poll and voter.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "poll_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "option_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "user_id": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "poll_id", "option_id"]
+    },
+    "Article": {
+      "title": "Article",
+      "description": "Health literacy article.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "deleted_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "slug", "status"]
+    },
+    "Symptom": {
+      "title": "Symptom",
+      "description": "Public symptom guidance card.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "is_active": { "type": "boolean" },
+        "deleted_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "slug"]
+    },
+    "SymptomCategory": {
+      "title": "SymptomCategory",
+      "description": "Mapping between symptom and medical specialty.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "symptom_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "category_id": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["id", "symptom_id", "category_id"]
+    },
+    "TestCatalogItem": {
+      "title": "TestCatalogItem",
+      "description": "Diagnostic test catalog item.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "canonical_key": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "is_active": { "type": "boolean" }
+      },
+      "required": ["id", "canonical_key"]
+    },
+    "AmbulanceService": {
+      "title": "AmbulanceService",
+      "description": "Public emergency ambulance directory listing.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 20 },
+        "location_id": { "type": "string", "maxLength": 128 },
+        "is_active": { "type": "boolean" },
+        "deleted_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "name"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Broadcast announcement or personal notification.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "type": { "type": "string", "enum": ["general", "emergency", "personal"] },
+        "target_user_id": { "type": "string", "maxLength": 128 },
+        "is_active": { "type": "boolean" },
+        "is_draft": { "type": "boolean" }
+      },
+      "required": ["id", "type"]
+    },
+    "NotificationRead": {
+      "title": "NotificationRead",
+      "description": "Per-user read receipt for notifications.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "user_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "notification_id": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["id", "user_id", "notification_id"]
+    },
+    "PushSubscription": {
+      "title": "PushSubscription",
+      "description": "Device FCM push token registration.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "user_id": { "type": "string", "maxLength": 128 },
+        "endpoint": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "locale": { "type": "string", "enum": ["bn", "en", "hi"] }
+      },
+      "required": ["id", "endpoint"]
+    },
+    "PushDelivery": {
+      "title": "PushDelivery",
+      "description": "Admin push dispatch delivery status record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "notification_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["sent", "failed", "skipped", "removed"] }
+      },
+      "required": ["id", "notification_id", "status"]
+    },
+    "DataReport": {
+      "title": "DataReport",
+      "description": "User-submitted correction report on directory entries.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "user_id": { "type": "string", "maxLength": 128 },
+        "entity_type": { "type": "string", "maxLength": 60 },
+        "entity_id": { "type": "string", "maxLength": 128 },
+        "issue_type": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["pending", "resolved", "dismissed"] }
+      },
+      "required": ["id", "entity_type", "entity_id", "status"]
+    },
+    "AnalyticsEvent": {
+      "title": "AnalyticsEvent",
+      "description": "DPDP-scrubbed anonymous interaction telemetry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "event_type": { "type": "string", "maxLength": 80 },
+        "entity_type": { "type": "string", "maxLength": 60 },
+        "entity_id": { "type": "string", "maxLength": 128 },
+        "created_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "event_type"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable admin audit log entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actor_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "action": { "type": "string", "maxLength": 60 },
+        "entity_type": { "type": "string", "maxLength": 80 },
+        "entity_id": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "actor_id", "action", "entity_type"]
+    },
+    "RateLimitEvent": {
+      "title": "RateLimitEvent",
+      "description": "Server-side transaction rate limit counter.",
+      "type": "object",
+      "properties": {
+        "key": { "type": "string", "maxLength": 200 },
+        "count": { "type": "number" },
+        "expires_at_ms": { "type": "number" }
+      },
+      "required": ["key", "count"]
+    },
+    "AppSetting": {
+      "title": "AppSetting",
+      "description": "CMS application theme, flags, menu, homepage, and footer settings.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "key": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id"]
+    },
+    "CustomPage": {
+      "title": "CustomPage",
+      "description": "CMS custom page definition.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "is_published": { "type": "boolean" }
+      },
+      "required": ["id", "slug"]
+    },
+    "PageSubmission": {
+      "title": "PageSubmission",
+      "description": "Form submission attached to a CMS custom page.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "page_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "payload": { "type": "object" }
+      },
+      "required": ["id", "page_id"]
+    },
+    "Ad": {
+      "title": "Ad",
+      "description": "Scheduled banner/directory sponsor item.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "is_active": { "type": "boolean" },
+        "deleted_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Admin panel operator RBAC assignment.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "role": { "type": "string", "enum": ["super_admin", "admin", "moderator", "editor"] },
+        "is_active": { "type": "boolean" }
+      },
+      "required": ["id", "name", "role", "is_active"]
+    },
+    "SubscriptionPlan": {
+      "title": "SubscriptionPlan",
+      "description": "Listing tier plan configuration.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "slug": { "type": "string", "maxLength": 80 },
+        "is_active": { "type": "boolean" }
+      },
+      "required": ["id"]
+    },
+    "Subscription": {
+      "title": "Subscription",
+      "description": "Active/past listing subscription record (admin only).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "entity_type": { "type": "string", "enum": ["doctor", "hospital"] },
+        "entity_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "status": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "entity_type", "entity_id"]
+    },
+    "PublicEntityTier": {
+      "title": "PublicEntityTier",
+      "description": "Public visibility tier badge for a doctor/hospital.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "entity_type": { "type": "string", "enum": ["doctor", "hospital"] },
+        "entity_id": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["id"]
+    },
+    "RatingSeedBackup": {
+      "title": "RatingSeedBackup",
+      "description": "Admin-only internal seed backup collection.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["id"]
+    },
+    "AgentRecord": {
+      "title": "AgentRecord",
+      "description": "Internal admin MCP/agent token, grant, quota, and proposal record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["id"]
+    },
+    "OAuthRecord": {
+      "title": "OAuthRecord",
+      "description": "Admin MCP OAuth DCR protocol state record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 160 }
+      },
+      "required": ["id"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "User profiles (owner + admin read/write only)" },
+    "/user_favorites/{favoriteId}": { "schema": { "$ref": "#/entities/UserFavorite" }, "description": "User bookmarks (owner + admin only)" },
+    "/locations/{locationId}": { "schema": { "$ref": "#/entities/Location" }, "description": "Public Indian administrative location tree" },
+    "/categories/{categoryId}": { "schema": { "$ref": "#/entities/Category" }, "description": "Public medical specialties" },
+    "/doctors/{doctorId}": { "schema": { "$ref": "#/entities/Doctor" }, "description": "Public doctor directory (owner + admin write)" },
+    "/chambers/{chamberId}": { "schema": { "$ref": "#/entities/Chamber" }, "description": "Doctor chambers (owner + admin write)" },
+    "/chamber_photos/{photoId}": { "schema": { "$ref": "#/entities/ChamberPhoto" }, "description": "Chamber external photo URLs" },
+    "/hospitals/{hospitalId}": { "schema": { "$ref": "#/entities/Hospital" }, "description": "Public hospitals directory" },
+    "/doctor_hospital_links/{linkId}": { "schema": { "$ref": "#/entities/DoctorHospitalLink" }, "description": "Public doctor-hospital links" },
+    "/doctor_accounts/{accountId}": { "schema": { "$ref": "#/entities/DoctorAccount" }, "description": "Doctor ownership links (self + admin)" },
+    "/doctor_claims/{claimId}": { "schema": { "$ref": "#/entities/DoctorClaim" }, "description": "Doctor profile claims (owner + admin)" },
+    "/doctor_photo_submissions/{subId}": { "schema": { "$ref": "#/entities/DoctorPhotoSubmission" }, "description": "Doctor profile photo URL submissions" },
+    "/doctor_profile_revisions/{revId}": { "schema": { "$ref": "#/entities/DoctorProfileRevision" }, "description": "Doctor profile edit revisions (owner create, admin review)" },
+    "/doctor_claim_invites/{inviteId}": { "schema": { "$ref": "#/entities/DoctorClaimInvite" }, "description": "Single-use doctor claim invites" },
+    "/blood_donors/{donorId}": { "schema": { "$ref": "#/entities/BloodDonor" }, "description": "Public blood donor directory (phone redacted)" },
+    "/blood_donor_contacts/{donorId}": { "schema": { "$ref": "#/entities/BloodDonorContact" }, "description": "Isolated blood donor phone PII" },
+    "/blood_bank_inventory/{itemId}": { "schema": { "$ref": "#/entities/BloodBankInventory" }, "description": "Hospital blood bank stock" },
+    "/reviews/{reviewId}": { "schema": { "$ref": "#/entities/Review" }, "description": "Doctor/hospital reviews" },
+    "/leads/{leadId}": { "schema": { "$ref": "#/entities/Lead" }, "description": "Private patient lead callbacks (submit create, admin/owner read)" },
+    "/questions/{questionId}": { "schema": { "$ref": "#/entities/Question" }, "description": "Community Q&A questions" },
+    "/question_upvotes/{voteId}": { "schema": { "$ref": "#/entities/QuestionUpvote" }, "description": "Idempotent question upvote records" },
+    "/answers/{answerId}": { "schema": { "$ref": "#/entities/Answer" }, "description": "Community Q&A answers" },
+    "/polls/{pollId}": { "schema": { "$ref": "#/entities/Poll" }, "description": "Community healthcare polls" },
+    "/poll_options/{optionId}": { "schema": { "$ref": "#/entities/PollOption" }, "description": "Poll choice options" },
+    "/poll_votes/{voteId}": { "schema": { "$ref": "#/entities/PollVote" }, "description": "Deduplicated poll votes" },
+    "/articles/{articleId}": { "schema": { "$ref": "#/entities/Article" }, "description": "Published health articles" },
+    "/symptoms/{symptomId}": { "schema": { "$ref": "#/entities/Symptom" }, "description": "Symptom directory pages" },
+    "/symptom_categories/{linkId}": { "schema": { "$ref": "#/entities/SymptomCategory" }, "description": "Symptom-to-specialty links" },
+    "/test_catalog/{testId}": { "schema": { "$ref": "#/entities/TestCatalogItem" }, "description": "Diagnostic test catalog" },
+    "/ambulance_services/{serviceId}": { "schema": { "$ref": "#/entities/AmbulanceService" }, "description": "Ambulance services directory" },
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/Notification" }, "description": "Public broadcasts and private user notifications" },
+    "/notification_reads/{readId}": { "schema": { "$ref": "#/entities/NotificationRead" }, "description": "User notification read receipts" },
+    "/push_subscriptions/{subId}": { "schema": { "$ref": "#/entities/PushSubscription" }, "description": "FCM push registration tokens" },
+    "/push_deliveries/{deliveryId}": { "schema": { "$ref": "#/entities/PushDelivery" }, "description": "Admin push delivery audit logs" },
+    "/data_reports/{reportId}": { "schema": { "$ref": "#/entities/DataReport" }, "description": "User correction reports (admin read)" },
+    "/analytics_events/{eventId}": { "schema": { "$ref": "#/entities/AnalyticsEvent" }, "description": "DPDP-scrubbed telemetry events" },
+    "/audit_logs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Immutable admin audit log" },
+    "/rate_limit_events/{keyId}": { "schema": { "$ref": "#/entities/RateLimitEvent" }, "description": "Rate limit buckets" },
+    "/app_settings/{settingId}": { "schema": { "$ref": "#/entities/AppSetting" }, "description": "CMS settings & feature flags" },
+    "/custom_pages/{pageId}": { "schema": { "$ref": "#/entities/CustomPage" }, "description": "CMS custom pages" },
+    "/page_submissions/{subId}": { "schema": { "$ref": "#/entities/PageSubmission" }, "description": "Public CMS form submissions (admin read)" },
+    "/ads/{adId}": { "schema": { "$ref": "#/entities/Ad" }, "description": "Directory sponsor slots" },
+    "/admin_users/{adminId}": { "schema": { "$ref": "#/entities/AdminUser" }, "description": "Admin RBAC records" },
+    "/subscription_plans/{planId}": { "schema": { "$ref": "#/entities/SubscriptionPlan" }, "description": "Public listing tier plans" },
+    "/subscriptions/{subId}": { "schema": { "$ref": "#/entities/Subscription" }, "description": "Admin-only subscription records" },
+    "/public_entity_tiers/{tierId}": { "schema": { "$ref": "#/entities/PublicEntityTier" }, "description": "Public entity tier projections" },
+    "/rating_seed_backup/{backupId}": { "schema": { "$ref": "#/entities/RatingSeedBackup" }, "description": "Admin-only internal backup" },
+    "/agent_actions/{actionId}": { "schema": { "$ref": "#/entities/AgentRecord" }, "description": "Admin MCP agent proposed actions" },
+    "/agent_grants/{grantId}": { "schema": { "$ref": "#/entities/AgentRecord" }, "description": "Admin MCP grants" },
+    "/agent_suggestions/{suggestionId}": { "schema": { "$ref": "#/entities/AgentRecord" }, "description": "Admin MCP agent suggestions" },
+    "/agent_tokens/{tokenId}": { "schema": { "$ref": "#/entities/AgentRecord" }, "description": "Admin MCP bearer tokens" },
+    "/agent_usage/{usageId}": { "schema": { "$ref": "#/entities/AgentRecord" }, "description": "Admin MCP daily quota usage" },
+    "/agent_usage_daily/{usageId}": { "schema": { "$ref": "#/entities/AgentRecord" }, "description": "Admin MCP daily quota usage counters" },
+    "/oauth_auth_requests/{reqId}": { "schema": { "$ref": "#/entities/OAuthRecord" }, "description": "Admin OAuth PKCE requests" },
+    "/oauth_clients/{clientId}": { "schema": { "$ref": "#/entities/OAuthRecord" }, "description": "Admin OAuth DCR clients" },
+    "/oauth_codes/{codeId}": { "schema": { "$ref": "#/entities/OAuthRecord" }, "description": "Admin OAuth auth codes" },
+    "/oauth_grants/{grantId}": { "schema": { "$ref": "#/entities/OAuthRecord" }, "description": "Admin OAuth grants" },
+    "/oauth_tokens/{tokenId}": { "schema": { "$ref": "#/entities/OAuthRecord" }, "description": "Admin OAuth tokens" }
+  }
+}

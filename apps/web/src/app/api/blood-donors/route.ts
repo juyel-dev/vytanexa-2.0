@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { getFirebaseServerUser } from '@/lib/auth-server';
 import { bloodDonorSchema } from '@/lib/validations/blood-donors-schema';
 import { getT } from '@vytanexa/i18n/server';
 
@@ -35,14 +36,11 @@ import { getT } from '@vytanexa/i18n/server';
  */
 export async function POST(request: NextRequest) {
   const t = await getT('validation');
-  const supabase = createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getFirebaseServerUser();
   if (!user) {
     return NextResponse.json({ error: t('bloodDonors.mustSignIn') }, { status: 401 });
   }
+  const supabase = createClient();
 
   const body = await request.json();
   const parsed = bloodDonorSchema(t).safeParse(body);

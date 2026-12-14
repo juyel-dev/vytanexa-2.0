@@ -1,7 +1,7 @@
 /**
- * Chamber photos: shared rules for the admin upload route and the editor panel. One photo per kind,
- * so a chamber never holds more than three. Files are WebP only (the browser converts and shrinks
- * them first, which also drops EXIF/GPS data) and capped at 300 KB.
+ * Chamber photos: shared rules for the admin photo URL endpoint and editor panel.
+ * Spark-plan mode stores external HTTPS image URLs only (no Cloud Storage uploads).
+ * TODO(storage): Restore WebP Storage uploads when upgraded to Firebase Blaze plan.
  */
 export const CHAMBER_PHOTO_KINDS = ['signboard', 'entrance', 'inside'] as const;
 export type ChamberPhotoKind = (typeof CHAMBER_PHOTO_KINDS)[number];
@@ -25,7 +25,23 @@ export function isUuid(value: unknown): value is string {
   return typeof value === 'string' && UUID_RE.test(value);
 }
 
-/** `<doctor_id>/<chamber_id>/<photo_id>.webp` — matches the chamber_photos CHECK constraint. */
+export function isHttpsImageUrl(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  try {
+    const u = new URL(value.trim());
+    return u.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export function chamberPhotoUrlProblem(input: { kind: unknown; imageUrl: unknown }): string | null {
+  if (!isChamberPhotoKind(input.kind)) return 'ছবির ধরন সঠিক নয়';
+  if (!isHttpsImageUrl(input.imageUrl)) return 'ছবির সঠিক https:// লিংক দিন';
+  return null;
+}
+
+/** `<doctor_id>/<chamber_id>/<photo_id>.webp` — kept for future Blaze Storage upgrade. */
 export function buildChamberPhotoPath(doctorId: string, chamberId: string, photoId: string): string {
   return `${doctorId}/${chamberId}/${photoId}.webp`;
 }
@@ -37,7 +53,6 @@ export function looksLikeWebp(bytes: Uint8Array): boolean {
   return tag(0) === 'RIFF' && tag(8) === 'WEBP';
 }
 
-/** Returns a Bengali error message, or null when the upload is acceptable. */
 export function chamberPhotoProblem(input: { kind: unknown; size: number; head: Uint8Array }): string | null {
   if (!isChamberPhotoKind(input.kind)) return 'ছবির ধরন সঠিক নয়';
   if (input.size <= 0) return 'ফাইলটি খালি';
@@ -48,11 +63,11 @@ export function chamberPhotoProblem(input: { kind: unknown; size: number; head: 
 
 const SEED_PATH = /^seed\/chambers\/[a-z0-9-]+\.svg$/;
 
-/** Preview-data illustrations live in the web app's public folder, not in the storage bucket. */
+/** Preview-data illustrations live in the web app's public folder. */
 export function isSeedPhotoPath(path: string): boolean {
   return SEED_PATH.test(path);
 }
 
-export function seedPhotoUrl(path: string, webOrigin = process.env.WEB_APP_URL || 'https://vytanexa-web.vercel.app'): string {
-  return `${webOrigin.replace(/\/$/, '')}/${path}`;
+export function seedPhotoUrl(path: string, webOrigin = process.env.WEB_APP_URL || ''): string {
+  return webOrigin ? `${webOrigin.replace(/\/$/, '')}/${path}` : `/${path}`;
 }

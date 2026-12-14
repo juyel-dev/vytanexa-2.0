@@ -1,16 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ImagePlus, Trash2, Loader2 } from 'lucide-react';
 import { CHAMBER_PHOTO_KINDS, CHAMBER_PHOTO_KIND_LABELS, type ChamberPhotoKind } from '@/lib/chamber-photos';
-import { resizeToWebp } from '@/lib/image-resize';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 
 type Photo = { id: string; kind: ChamberPhotoKind; url: string };
 
 /**
- * Up to three photos per saved chamber (one per kind). Uploads and deletes act immediately and
- * independently of the doctor form's Save button, so the panel only appears for saved chambers.
+ * Up to three photos per saved chamber (one per kind).
+ * Spark-plan mode uses external HTTPS image URLs (no Cloud Storage file uploads).
+ * TODO(storage): Restore file upload picker when upgraded to Firebase Blaze plan.
  */
 export function ChamberPhotosPanel({ chamberId }: { chamberId: string }) {
   const [photos, setPhotos] = useState<Photo[] | null>(null);
@@ -18,7 +18,7 @@ export function ChamberPhotosPanel({ chamberId }: { chamberId: string }) {
   const [busyKind, setBusyKind] = useState<ChamberPhotoKind | null>(null);
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [removing, setRemoving] = useState<Photo | null>(null);
-  const inputs = useRef<Partial<Record<ChamberPhotoKind, HTMLInputElement | null>>>({});
+  const [urlDrafts, setUrlDrafts] = useState<Partial<Record<ChamberPhotoKind, string>>>({});
 
   const load = useCallback(async () => {
     setLoadError('');
@@ -36,26 +36,29 @@ export function ChamberPhotosPanel({ chamberId }: { chamberId: string }) {
     void load();
   }, [load]);
 
-  const upload = async (kind: ChamberPhotoKind, file: File) => {
+  const saveUrl = async (kind: ChamberPhotoKind) => {
+    const imageUrl = (urlDrafts[kind] ?? '').trim();
+    if (!/^https:\/\/.+/i.test(imageUrl)) {
+      setMessage({ tone: 'error', text: 'সঠিক https:// ছবির লিংক দিন' });
+      return;
+    }
     setBusyKind(kind);
     setMessage(null);
     try {
-      const blob = await resizeToWebp(file);
-      const body = new FormData();
-      body.set('chamber_id', chamberId);
-      body.set('kind', kind);
-      body.set('file', new File([blob], 'photo.webp', { type: 'image/webp' }));
-      const res = await fetch('/api/admin/chamber-photos', { method: 'POST', body });
+      const res = await fetch('/api/admin/chamber-photos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chamber_id: chamberId, kind, image_url: imageUrl }),
+      });
       const json = (await res.json().catch(() => ({}))) as { photo?: Photo; error?: string };
-      if (!res.ok || !json.photo) throw new Error(json.error ?? 'ছবি আপলোড করা যায়নি');
+      if (!res.ok || !json.photo) throw new Error(json.error ?? 'ছবি সংরক্ষণ করা যায়নি');
       setPhotos((prev) => [...(prev ?? []).filter((p) => p.kind !== kind), json.photo!]);
+      setUrlDrafts((prev) => ({ ...prev, [kind]: '' }));
       setMessage({ tone: 'ok', text: 'ছবি সংরক্ষিত হয়েছে' });
     } catch (e) {
-      setMessage({ tone: 'error', text: e instanceof Error ? e.message : 'ছবি আপলোড করা যায়নি' });
+      setMessage({ tone: 'error', text: e instanceof Error ? e.message : 'ছবি সংরক্ষণ করা যায়নি' });
     } finally {
       setBusyKind(null);
-      const input = inputs.current[kind];
-      if (input) input.value = '';
     }
   };
 
@@ -80,7 +83,7 @@ export function ChamberPhotosPanel({ chamberId }: { chamberId: string }) {
     <div className="mt-4 rounded-lg border border-admin-border bg-neutral-50 p-3">
       <h5 className="text-admin-body font-semibold text-neutral-900">চেম্বারের ছবি (সর্বোচ্চ ৩টি)</h5>
       <p className="mt-0.5 text-admin-small text-neutral-500">
-        ছবি আপলোডের সঙ্গে সঙ্গে সংরক্ষিত হয়, ডাক্তার ফর্মের সংরক্ষণ বাটন লাগে না। ছবি স্বয়ংক্রিয়ভাবে ছোট করা হয়। মানুষের মুখ বা রোগীর ছবি দেবেন না।
+        বাহ্যিক HTTPS ছবির লিংক দিন — সংরক্ষণের সাথে সাথেই প্রদর্শিত হবে। মানুষের মুখ বা রোগীর ছবি দেবেন না।
       </p>
 
       {loadError && (
@@ -109,11 +112,19 @@ export function ChamberPhotosPanel({ chamberId }: { chamberId: string }) {
                   <span className="text-admin-small text-neutral-400">{photos === null && !loadError ? 'লোড হচ্ছে…' : 'ছবি নেই'}</span>
                 )}
               </div>
+              <input
+                type="url"
+                value={urlDrafts[kind] ?? ''}
+                onChange={(e) => setUrlDrafts((prev) => ({ ...prev, [kind]: e.target.value }))}
+                placeholder="https://..."
+                disabled={busyKind !== null || photos === null}
+                className="h-9 rounded-md border border-admin-border px-2 text-admin-small outline-none focus:border-brand-600"
+              />
               <div className="flex gap-2">
                 <button
                   type="button"
-                  disabled={busyKind !== null || photos === null}
-                  onClick={() => inputs.current[kind]?.click()}
+                  disabled={busyKind !== null || photos === null || !(urlDrafts[kind] ?? '').trim()}
+                  onClick={() => void saveUrl(kind)}
                   className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-md border border-admin-border bg-white px-2 text-admin-small font-medium text-neutral-700 hover:bg-neutral-50 disabled:opacity-50"
                 >
                   {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
@@ -130,18 +141,6 @@ export function ChamberPhotosPanel({ chamberId }: { chamberId: string }) {
                     <Trash2 className="h-4 w-4" />
                   </button>
                 )}
-                <input
-                  ref={(el) => {
-                    inputs.current[kind] = el;
-                  }}
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) void upload(kind, file);
-                  }}
-                />
               </div>
             </div>
           );

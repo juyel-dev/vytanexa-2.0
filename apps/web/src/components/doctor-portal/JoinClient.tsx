@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useT } from '@vytanexa/i18n/client';
+import { useFirebase } from '@/components/firebase/FirebaseProvider';
 import { createClient } from '@/lib/supabase/client';
 import { BTN_PRIMARY, Notice } from '@/components/auth/ui';
 import { type PortalErrorKey, DOCTOR_TERMS_VERSION, INVITE_STORAGE_KEY, isPlausibleToken, portalErrorKey, readInviteToken } from '@/lib/doctor-portal';
@@ -17,6 +18,7 @@ type Phase = 'checking' | 'invalid' | 'signin' | 'ready';
 export function JoinClient() {
   const t = useT('doctorPortal');
   const router = useRouter();
+  const { authReady, user } = useFirebase();
   const [phase, setPhase] = useState<Phase>('checking');
   const [token, setToken] = useState<string | null>(null);
   const [agreed, setAgreed] = useState(false);
@@ -41,11 +43,10 @@ export function JoinClient() {
       return;
     }
     setToken(found);
-    createClient()
-      .auth.getUser()
-      .then(({ data }) => setPhase(data.user ? 'ready' : 'signin'))
-      .catch(() => setPhase('signin'));
-  }, []);
+    if (authReady) {
+      setPhase(user ? 'ready' : 'signin');
+    }
+  }, [authReady, user]);
 
   const accept = async () => {
     if (!token) return;

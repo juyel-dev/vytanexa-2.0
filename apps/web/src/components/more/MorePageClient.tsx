@@ -8,6 +8,8 @@ import { InstallStepsSheet } from '@/components/pwa/InstallStepsSheet';
 import { useInstall } from '@/components/pwa/useInstall';
 import { useT } from '@vytanexa/i18n/client';
 import { useAuthMethods } from '@/lib/use-auth-methods';
+import { signOut as firebaseSignOut } from 'firebase/auth';
+import { auth as firebaseAuth } from '@vytanexa/firebase';
 import { getInformationSupportGroup } from '@/lib/queries/more-page';
 import {
   CalendarClock,
@@ -152,6 +154,7 @@ export function MorePageClient({
     setSigningOut(true);
     setSignOutError(false);
     try {
+      await firebaseSignOut(firebaseAuth).catch(() => {});
       const res = await fetch('/api/auth/signout', { method: 'POST' });
       if (!res.ok) throw new Error('signout failed');
       setConfirmSignOut(false);

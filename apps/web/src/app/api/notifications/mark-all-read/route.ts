@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { getFirebaseServerUser } from '@/lib/auth-server';
 import { getT } from '@vytanexa/i18n/server';
 
 /** POST /api/notifications/mark-all-read — "সব পড়া হয়েছে" bulk action, signed-in users only. */
@@ -7,14 +8,12 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export async function POST(request: NextRequest) {
   const t = await getT('validation');
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getFirebaseServerUser();
 
   if (!user) {
     return NextResponse.json({ success: true }); // guest handles this entirely client-side
   }
+  const supabase = createClient();
 
   const body = await request.json().catch(() => null);
   const notificationIds: unknown = body?.notificationIds;

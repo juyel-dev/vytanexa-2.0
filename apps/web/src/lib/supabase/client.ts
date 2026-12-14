@@ -1,19 +1,14 @@
-import { createBrowserClient } from '@supabase/ssr';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@vytanexa/database';
-import { createMockSupabaseClient, isSupabaseConfigured } from './mock';
+import { auth } from '@vytanexa/firebase';
+import { createFirestoreDataClient } from '@vytanexa/firebase/data-access';
 
 /**
- * Browser-side Supabase client — uses the public anon key only.
- * RLS policies (DATABASE-SCHEMA.md, every Part § "Row Level Security")
- * are the actual security boundary; this client can never bypass them.
- * Never import the service role key here or in any Client Component.
+ * Browser-side data client — unified Cloud Firestore access layer scoped
+ * to the currently signed-in Firebase Auth user.
  */
-export function createClient() {
-  if (!isSupabaseConfigured()) {
-    return createMockSupabaseClient();
-  }
-  return createBrowserClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  );
+export function createClient(): SupabaseClient<Database> {
+  return createFirestoreDataClient({
+    resolveUserId: () => auth.currentUser?.uid ?? null,
+  }) as unknown as SupabaseClient<Database>;
 }

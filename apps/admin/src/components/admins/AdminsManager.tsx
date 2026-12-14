@@ -41,7 +41,7 @@ export function AdminsManager({ admins }: { admins: AdminRow[] }) {
       toast.push(d?.error ?? 'তৈরি করা যায়নি', 'error');
       return;
     }
-    toast.push('✅ অ্যাডমিন তৈরি হয়েছে — ইমেইলে ইনভাইট গেছে', 'success');
+    toast.push('✅ অ্যাডমিন তৈরি হয়েছে — Google দিয়ে সাইন-ইন করতে পারবেন', 'success');
     setShowNew(false);
     setName(''); setEmail(''); setRole('editor');
     router.refresh();
@@ -128,7 +128,7 @@ export function AdminsManager({ admins }: { admins: AdminRow[] }) {
           <div className="absolute inset-0 bg-neutral-900/40 backdrop-blur-sm" aria-hidden onClick={() => setShowNew(false)} />
           <div className="relative w-full max-w-md rounded-xl border border-admin-border bg-white p-5 shadow-xl">
             <h2 className="text-admin-h2 text-neutral-900">নতুন অ্যাডমিন যোগ করুন</h2>
-            <p className="mt-1 text-admin-small text-neutral-500">ইমেইলে ইনভাইট যাবে — পাসওয়ার্ড Supabase Auth এ সেট হবে।</p>
+            <p className="mt-1 text-admin-small text-neutral-500">যোগ করার পর এই Google ইমেইল দিয়ে অ্যাডমিন প্যানেলে সাইন-ইন করতে পারবেন।</p>
             <div className="mt-4 flex flex-col gap-3">
               <label className="flex flex-col gap-1"><span className="text-admin-small font-medium text-neutral-700">নাম *</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="রহিম" className="h-9 rounded-md border border-admin-border px-3 text-admin-body outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100" /></label>
               <label className="flex flex-col gap-1"><span className="text-admin-small font-medium text-neutral-700">ইমেইল *</span><input value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder="rahim@example.com" className="h-9 rounded-md border border-admin-border px-3 text-admin-body outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100" /></label>

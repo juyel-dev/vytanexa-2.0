@@ -6,7 +6,6 @@ import { COPY } from '@/components/doctor-photos/copy';
 export const dynamic = 'force-dynamic';
 
 const PER_PAGE = 50;
-const SUBMISSIONS = 'doctor-photo-submissions';
 
 export default async function DoctorPhotosPage({ searchParams }: { searchParams: { status?: string } }) {
   await requireRole('admin');
@@ -30,34 +29,30 @@ export default async function DoctorPhotosPage({ searchParams }: { searchParams:
   }
 
   const doctorIds = [...new Set((subs ?? []).map((s) => s.doctor_id))];
-  const { data: doctors } = doctorIds.length
-    ? await supabase.from('doctors').select('id, slug, name_translations, photo_url').in('id', doctorIds)
-    : { data: [] as { id: string; slug: string; name_translations: unknown; photo_url: string | null }[] };
+  const userIds = [...new Set((subs ?? []).map((s) => s.user_id))];
+  const [{ data: doctors }, { data: users }] = await Promise.all([
+    doctorIds.length
+      ? supabase.from('doctors').select('id, slug, name_translations, photo_url').in('id', doctorIds)
+      : Promise.resolve({ data: [] as { id: string; slug: string; name_translations: unknown; photo_url: string | null }[] }),
+    userIds.length
+      ? supabase.from('users').select('id, email').in('id', userIds)
+      : Promise.resolve({ data: [] as { id: string; email: string | null }[] }),
+  ]);
   const doctorById = new Map((doctors ?? []).map((d) => [d.id, d]));
-
-  const emails = new Map<string, string>();
-  const signed = new Map<string, string>();
-  await Promise.all(
-    (subs ?? []).map(async (s) => {
-      const [{ data: u }, { data: url }] = await Promise.all([
-        emails.has(s.user_id) ? Promise.resolve({ data: null }) : supabase.auth.admin.getUserById(s.user_id),
-        supabase.storage.from(SUBMISSIONS).createSignedUrl(s.storage_path, 3600),
-      ]);
-      if (u?.user?.email) emails.set(s.user_id, u.user.email);
-      if (url?.signedUrl) signed.set(s.id, url.signedUrl);
-    }),
-  );
+  const emails = new Map((users ?? []).filter((u) => u.email).map((u) => [u.id, u.email!]));
 
   const rows: PhotoRow[] = (subs ?? []).map((s) => {
     const d = doctorById.get(s.doctor_id);
     const names = d?.name_translations as { en?: string; bn?: string } | null | undefined;
+    // TODO(storage): Resolve private Firebase Storage signed URLs when upgraded to Blaze plan.
+    const newUrl = /^https:\/\//i.test(s.storage_path) ? s.storage_path : null;
     return {
       id: s.id,
       status: s.status,
       createdAt: s.created_at,
       doctorName: names?.en || names?.bn || d?.slug || 'Unknown doctor',
       uploaderEmail: emails.get(s.user_id) ?? null,
-      newUrl: signed.get(s.id) ?? null,
+      newUrl,
       currentUrl: d?.photo_url ?? null,
       note: s.decision_note,
     };

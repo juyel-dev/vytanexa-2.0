@@ -49,13 +49,11 @@ export default async function DoctorClaimsPage({ searchParams }: { searchParams:
   const doctorById = new Map((doctors ?? []).map((d) => [d.id, d]));
   const ownedIds = new Set((owners ?? []).map((o) => o.doctor_id));
 
-  const emails = new Map<string, string>();
-  await Promise.all(
-    [...new Set((claims ?? []).map((c) => c.user_id))].map(async (uid) => {
-      const { data } = await supabase.auth.admin.getUserById(uid);
-      if (data?.user?.email) emails.set(uid, data.user.email);
-    }),
-  );
+  const userIds = [...new Set((claims ?? []).map((c) => c.user_id))];
+  const { data: users } = userIds.length
+    ? await supabase.from('users').select('id, email').in('id', userIds)
+    : { data: [] as { id: string; email: string | null }[] };
+  const emails = new Map((users ?? []).filter((u) => u.email).map((u) => [u.id, u.email!]));
 
   const rows: ClaimRow[] = (claims ?? []).map((c) => {
     const d = doctorById.get(c.doctor_id);
