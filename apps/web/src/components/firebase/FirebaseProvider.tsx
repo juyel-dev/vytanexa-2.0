@@ -13,7 +13,7 @@ import {
 } from 'react';
 import { onIdTokenChanged, type User } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
-import { auth, db, testFirestoreConnection } from '@vytanexa/firebase';
+import { auth, db, initOptionalAppCheck, testFirestoreConnection } from '@vytanexa/firebase';
 
 type FirebaseContextValue = {
   authReady: boolean;
@@ -78,6 +78,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
   const syncedProfileUids = useRef<Set<string>>(new Set());
 
   useEffect(() => {
+    initOptionalAppCheck();
     void testFirestoreConnection().then(setConnected);
     const unsubscribe = onIdTokenChanged(auth, async (nextUser) => {
       setUser(nextUser);

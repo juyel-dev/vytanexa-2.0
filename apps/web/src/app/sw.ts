@@ -54,7 +54,18 @@ const isPrivate = (pathname: string) =>
 
 const EMERGENCY_PAGE_CACHE = 'emergency-pages';
 const EMERGENCY_DATA_CACHE = 'emergency-data';
-const PAGE_CACHES = ['pages', 'pages-rsc', EMERGENCY_PAGE_CACHE, EMERGENCY_DATA_CACHE];
+const DIRECTORY_API_CACHE = 'directory-api';
+const PAGE_CACHES = ['pages', 'pages-rsc', EMERGENCY_PAGE_CACHE, EMERGENCY_DATA_CACHE, DIRECTORY_API_CACHE];
+
+const PUBLIC_DIRECTORY_API_PREFIXES = [
+  '/api/doctors',
+  '/api/hospitals',
+  '/api/articles',
+  '/api/search',
+  '/api/test-search',
+];
+const isPublicDirectoryApi = (pathname: string) =>
+  PUBLIC_DIRECTORY_API_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
 const runtimeCaching: RuntimeCaching[] = [
   // 1. Emergency API — stale numbers beat no numbers.
@@ -68,6 +79,31 @@ const runtimeCaching: RuntimeCaching[] = [
       plugins: [
         new CacheableResponsePlugin({ statuses: [200] }),
         new ExpirationPlugin({ maxEntries: 20, maxAgeSeconds: 14 * DAY }),
+      ],
+    }),
+  },
+  // 1b. Public directory & search read APIs — reduce Firestore Spark reads on repeat visits.
+  {
+    matcher: ({ url, sameOrigin, request }) =>
+      sameOrigin && request.method === 'GET' && isPublicDirectoryApi(url.pathname),
+    handler: new StaleWhileRevalidate({
+      cacheName: DIRECTORY_API_CACHE,
+      plugins: [
+        new CacheableResponsePlugin({ statuses: [200] }),
+        new ExpirationPlugin({ maxEntries: 80, maxAgeSeconds: 30 * 60 }),
+      ],
+    }),
+  },
+  // 1c. Blood bank / donor directory GETs — prefer fresh network, fallback to short cache.
+  {
+    matcher: ({ url, sameOrigin, request }) =>
+      sameOrigin && request.method === 'GET' && url.pathname === '/api/blood-services',
+    handler: new NetworkFirst({
+      cacheName: DIRECTORY_API_CACHE,
+      networkTimeoutSeconds: 4,
+      plugins: [
+        new CacheableResponsePlugin({ statuses: [200] }),
+        new ExpirationPlugin({ maxEntries: 25, maxAgeSeconds: 60 * 60 }),
       ],
     }),
   },
@@ -93,8 +129,7 @@ const runtimeCaching: RuntimeCaching[] = [
       plugins: [new ExpirationPlugin({ maxEntries: 200, maxAgeSeconds: 365 * DAY })],
     }),
   },
-  // 4. Uploaded images (Supabase storage, admin-set CDN links) — cross-origin
-  //    <img> responses are opaque (status 0), so allow 0.
+  // 4. External CDN / directory images — cross-origin <img> responses are opaque (status 0), so allow 0.
   {
     matcher: ({ request, sameOrigin }) => !sameOrigin && request.destination === 'image',
     handler: new CacheFirst({
@@ -207,7 +242,7 @@ self.addEventListener('message', (event) => {
 });
 
 // ---------------------------------------------------------------------------
-// Web Push
+// FCM + Web Push
 // ---------------------------------------------------------------------------
 type PushPayload = {
   title?: string;
@@ -215,30 +250,50 @@ type PushPayload = {
   url?: string;
   tag?: string;
   type?: 'general' | 'emergency' | 'personal';
+  notification?: {
+    title?: string;
+    body?: string;
+    icon?: string;
+    tag?: string;
+  };
+  data?: {
+    title?: string;
+    body?: string;
+    url?: string;
+    tag?: string;
+    type?: 'general' | 'emergency' | 'personal';
+  };
+  fcmOptions?: {
+    link?: string;
+  };
 };
 
 self.addEventListener('push', (event) => {
-  let payload: PushPayload = {};
+  let raw: PushPayload = {};
   try {
-    payload = event.data ? (event.data.json() as PushPayload) : {};
+    raw = event.data ? (event.data.json() as PushPayload) : {};
   } catch {
-    payload = { body: event.data?.text() };
+    raw = { body: event.data?.text() };
   }
 
-  const title = payload.title || 'Vytanexa';
-  const isEmergency = payload.type === 'emergency';
+  const title = raw.notification?.title || raw.data?.title || raw.title || 'Vytanexa';
+  const body = raw.notification?.body || raw.data?.body || raw.body || '';
+  const type = raw.data?.type || raw.type;
+  const tag = raw.notification?.tag || raw.data?.tag || raw.tag || type || 'vytanexa';
+  const url = raw.fcmOptions?.link || raw.data?.url || raw.url || '/notifications';
+  const isEmergency = type === 'emergency';
 
   event.waitUntil(
     (async () => {
       await self.registration.showNotification(title, {
-        body: payload.body ?? '',
-        icon: '/icons/icon-192x192.png',
+        body,
+        icon: raw.notification?.icon || '/icons/icon-192x192.png',
         // Android masks this to a single colour: it must be a transparent
         // white silhouette, not the full-colour tile.
         badge: '/icons/badge-96x96.png',
         // Same tag replaces the previous notification instead of stacking.
-        tag: payload.tag ?? payload.type ?? 'vytanexa',
-        data: { url: payload.url || '/notifications' },
+        tag,
+        data: { url },
         // Emergency alerts stay until the user acts on them.
         requireInteraction: isEmergency,
       });

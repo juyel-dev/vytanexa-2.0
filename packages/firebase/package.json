@@ -12,7 +12,9 @@
     "./server": "./src/server.ts",
     "./schema": "./src/schema.ts",
     "./rpc": "./src/rpc.ts",
-    "./data-access": "./src/data-access.ts"
+    "./data-access": "./src/data-access.ts",
+    "./messaging": "./src/messaging.ts",
+    "./app-check": "./src/app-check.ts"
   },
   "dependencies": {
     "firebase": "^13.4.0"

@@ -57,7 +57,7 @@ export function NotificationsManager({ broadcasts, personals, tab, reports = {},
     const push = d?.push;
     let pushMsg = '';
     if (push?.error) pushMsg = ` · ⚠️ Push ব্যর্থ: ${push.error}`;
-    else if (push && push.configured === false) pushMsg = ' · Push সেটআপ নেই (VAPID key দিন)';
+    else if (push && push.configured === false) pushMsg = ' · Push সেটআপ নেই (FCM বা VAPID key দিন)';
     else if (push && push.configured) {
       pushMsg = ` · 📲 ${push.sent ?? 0} ডিভাইসে push পাঠানো হয়েছে`;
       if (push.failed) pushMsg += `, ${push.failed} ব্যর্থ`;

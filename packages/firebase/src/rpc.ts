@@ -543,29 +543,55 @@ export async function executeFirestoreRpc(
       }
 
       case 'register_push_subscription': {
-        const endpoint = String(rawArgs.p_endpoint ?? '');
-        if (!endpoint) return { data: null, error: { message: 'missing_endpoint' } };
-        const subId = normalizeRateKey(endpoint);
-        await setDoc(doc(db, 'push_subscriptions', subId), {
-          id: subId,
-          user_id: uid,
-          endpoint,
-          fcm_token: rawArgs.p_fcm_token ?? endpoint,
-          p256dh: rawArgs.p_p256dh ?? null,
-          auth: rawArgs.p_auth ?? null,
-          topics: rawArgs.p_topics ?? ['general', 'emergency'],
-          locale: rawArgs.p_locale ?? 'bn',
-          updated_at: nowIso,
-          created_at: nowIso,
-        });
-        return { data: { status: 'ok' }, error: null };
+        const rawFcm = typeof rawArgs.p_fcm_token === 'string' ? rawArgs.p_fcm_token.trim() : '';
+        const rawEndpoint = typeof rawArgs.p_endpoint === 'string' ? rawArgs.p_endpoint.trim() : '';
+        const endpoint = (rawEndpoint || (rawFcm ? `https://fcm.googleapis.com/fcm/send/${rawFcm}` : '')).slice(0, 500);
+        if (!endpoint || endpoint.length < 8) {
+          return { data: null, error: { message: 'missing_endpoint' } };
+        }
+        const fcmToken = (rawFcm || endpoint).slice(0, 500);
+        const subId = normalizeRateKey(rawFcm || endpoint);
+        const ua =
+          typeof rawArgs.p_user_agent === 'string' && rawArgs.p_user_agent.trim()
+            ? rawArgs.p_user_agent.trim().slice(0, 300)
+            : null;
+        await setDoc(
+          doc(db, 'push_subscriptions', subId),
+          {
+            id: subId,
+            user_id: uid,
+            endpoint,
+            fcm_token: fcmToken,
+            p256dh: typeof rawArgs.p_p256dh === 'string' && rawArgs.p_p256dh.trim() ? rawArgs.p_p256dh.slice(0, 300) : null,
+            auth: typeof rawArgs.p_auth === 'string' && rawArgs.p_auth.trim() ? rawArgs.p_auth.slice(0, 200) : null,
+            topics: Array.isArray(rawArgs.p_topics)
+              ? (rawArgs.p_topics as string[]).slice(0, 10)
+              : ['general', 'emergency'],
+            locale:
+              rawArgs.p_locale === 'bn' || rawArgs.p_locale === 'en' || rawArgs.p_locale === 'hi'
+                ? rawArgs.p_locale
+                : 'bn',
+            user_agent: ua,
+            last_seen_at: nowIso,
+            updated_at: nowIso,
+            created_at: nowIso,
+          },
+          { merge: true }
+        );
+        return { data: 'ok', error: null };
       }
 
       case 'unregister_push_subscription': {
-        const endpoint = String(rawArgs.p_endpoint ?? '');
-        if (!endpoint) return { data: { status: 'ok' }, error: null };
-        await deleteDoc(doc(db, 'push_subscriptions', normalizeRateKey(endpoint)));
-        return { data: { status: 'ok' }, error: null };
+        const rawFcm = typeof rawArgs.p_fcm_token === 'string' ? rawArgs.p_fcm_token.trim() : '';
+        const rawEndpoint = typeof rawArgs.p_endpoint === 'string' ? rawArgs.p_endpoint.trim() : '';
+        if (!rawFcm && !rawEndpoint) return { data: 'ok', error: null };
+        const keys = new Set<string>();
+        if (rawFcm) keys.add(normalizeRateKey(rawFcm));
+        if (rawEndpoint) keys.add(normalizeRateKey(rawEndpoint));
+        await Promise.all(
+          Array.from(keys).map((k) => deleteDoc(doc(db, 'push_subscriptions', k)))
+        );
+        return { data: 'ok', error: null };
       }
 
       case 'prune_push_subscriptions':

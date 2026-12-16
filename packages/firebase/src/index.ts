@@ -19,6 +19,14 @@ export {
   getDevReadBudget,
   resetDevReadBudget,
 } from './read-counter';
+export {
+  isFcmConfigured,
+  isFcmSupported,
+  getFcmToken,
+  deleteFcmToken,
+  subscribeForegroundFcmMessages,
+} from './messaging';
+export { initOptionalAppCheck } from './app-check';
 
 let cachedApp: FirebaseApp | null = null;
 let cachedAuth: Auth | null = null;
